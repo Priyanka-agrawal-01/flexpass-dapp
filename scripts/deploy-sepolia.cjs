@@ -17,8 +17,9 @@ const RPC_URL = process.env.DEPLOY_RPC_URL || "https://sepolia.base.org";
 const USDC_ADDRESS = process.env.DEPLOY_USDC_ADDRESS || "0x036CbD53842c5426634e7929541eC2318f3dCF7e"; // Circle's Base Sepolia USDC
 const BASE_SEPOLIA_CHAIN_ID = 84532n;
 const EXPLORER = "https://sepolia.basescan.org";
-const MINTER_FUNDING = ethers.parseEther("0.003"); // gas for many Razorpay mints on Base Sepolia
-const MIN_DEPLOYER_BALANCE = ethers.parseEther("0.005");
+// Base Sepolia gas costs a tiny fraction of a gwei, so this pays for hundreds of Razorpay mints
+const MINTER_FUNDING = ethers.parseEther("0.0005");
+const SETUP_GAS = 300_000n; // funding the minter, setMinter and transferOwnership
 const HEADER = "# Base Sepolia deployment (npm run deploy:sepolia). SECRET: never share or commit this file.";
 const FAUCETS = [
   "https://portal.cdp.coinbase.com/products/faucet",
@@ -59,7 +60,7 @@ async function main() {
     console.log(`Created a deployer wallet: ${wallet.address}
 (its key is saved in ${path.basename(ENV_FILE)})
 
-Next: send it free Base Sepolia test ETH (0.01 ETH is plenty) from a faucet, e.g.
+Next: send it free Base Sepolia test ETH (about 0.001 ETH is enough) from a faucet, e.g.
 ${FAUCETS.map((url) => `  ${url}`).join("\n")}
 Then run npm run deploy:sepolia again.`);
     return;
@@ -79,9 +80,17 @@ Then run npm run deploy:sepolia again.`);
   const isDeployed = !!flexPassAddress && (await provider.getCode(flexPassAddress)) !== "0x";
 
   if (!isDeployed) {
+    // Enough for the deploy and setup transactions at today's gas price (with a 2x margin), plus the minter's gas money
+    const factory = new ethers.ContractFactory(artifact.abi, artifact.bytecode, deployer);
+    const fees = await provider.getFeeData();
+    const gasPrice = fees.maxFeePerGas ?? fees.gasPrice;
+    const deployGas = await provider.estimateGas({ ...(await factory.getDeployTransaction(USDC_ADDRESS)), from: deployer.address });
+    const needed = (deployGas + SETUP_GAS) * gasPrice * 2n + MINTER_FUNDING;
+
     const balance = await provider.getBalance(deployer.address);
-    if (balance < MIN_DEPLOYER_BALANCE) {
-      console.log(`The deployer wallet ${deployer.address} has ${ethers.formatEther(balance)} ETH; it needs at least ${ethers.formatEther(MIN_DEPLOYER_BALANCE)}.
+    if (balance < needed) {
+      const eth = (wei) => Number(ethers.formatEther(wei)).toFixed(6);
+      console.log(`The deployer wallet ${deployer.address} has ${eth(balance)} ETH; it needs about ${eth(needed)} ETH.
 Get free Base Sepolia test ETH from a faucet, e.g.
 ${FAUCETS.map((url) => `  ${url}`).join("\n")}
 Then run npm run deploy:sepolia again.`);
@@ -90,7 +99,7 @@ Then run npm run deploy:sepolia again.`);
     }
 
     console.log(`Deploying FlexPass from ${deployer.address}...`);
-    const contract = await new ethers.ContractFactory(artifact.abi, artifact.bytecode, deployer).deploy(USDC_ADDRESS);
+    const contract = await factory.deploy(USDC_ADDRESS);
     await contract.waitForDeployment();
     flexPassAddress = await contract.getAddress();
     upsertEnv({ FLEXPASS_CONTRACT_ADDRESS: flexPassAddress }, ENV_FILE, HEADER);
