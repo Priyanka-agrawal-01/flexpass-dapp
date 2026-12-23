@@ -58,7 +58,7 @@ The free plan sleeps after about 15 minutes without traffic, so the first paymen
 
 ### Good to know
 - Keep `RAZORPAY_KEY_SECRET` and the private keys out of any `VITE_` variable, or they will be bundled into the public website.
-- The minter wallet pays gas for every Razorpay pass. If it runs out, Razorpay payments are refunded instead of minted, so send it more Base Sepolia ETH when the deploy script reports it low.
+- The minter wallet pays gas for every Razorpay pass. If it runs out, Razorpay payments are refunded automatically instead of minted (Render's logs say so), so send it more Base Sepolia ETH when the deploy script reports it low.
 - Optional: in the Razorpay Dashboard, add a webhook to `https://<your-service>.onrender.com/api/razorpay/webhook` for `payment.captured`, and set `RAZORPAY_WEBHOOK_SECRET` on Render. This mints passes for buyers whose browser closed before the payment was confirmed.
 - Run a single server instance. It queues mints in memory so the minter wallet's transactions don't collide.
 - The Hardhat config enables the Solidity optimizer (200 runs), which FlexPass needs to stay under the 24 KB size limit. Use the same settings if you verify the contract on Basescan.

@@ -199,6 +199,35 @@ describe("Razorpay payment API", function () {
     assert.equal(await flex.balanceOf(alice.address), 1n);
   });
 
+  it("refunds the payment when the minter wallet has no gas money", async function () {
+    const { body: order } = await orderFor(alice.address);
+    const payment = razorpay.pay(order.orderId);
+
+    // Same server, but minting fails the way an empty wallet does on a real node
+    const { createApp, parseInrRate } = await import("../server/app.js");
+    const brokeMinter = {
+      passByPaymentRef: async () => 0n,
+      issuePass: async () => { throw Object.assign(new Error("insufficient funds for gas * price + value"), { code: "INSUFFICIENT_FUNDS" }); },
+    };
+    const app = createApp({ razorpay, flexPass: brokeMinter, keyId: KEY_ID, keySecret: KEY_SECRET, paisePerUsd: parseInrRate("84.50") });
+    const brokeServer = app.listen(0);
+    await new Promise((resolve) => brokeServer.once("listening", resolve));
+    const originalError = console.error;
+    console.error = () => {}; // the server logs a warning about the empty wallet
+    try {
+      const res = await fetch(`http://127.0.0.1:${brokeServer.address().port}/api/razorpay/verify`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payment),
+      });
+      const body = await res.json();
+      assert.equal(res.status, 409);
+      assert.match(body.error, /out of gas.*refunded/);
+      assert.deepEqual(razorpay.refunds, [{ id: payment.razorpay_payment_id, amount: 84500 }]);
+    } finally {
+      console.error = originalError;
+      brokeServer.close();
+    }
+  });
+
   it("lets the deployed website call it from another origin (CORS)", async function () {
     const { createApp, parseInrRate } = await import("../server/app.js");
     const website = "https://flexpass.example";

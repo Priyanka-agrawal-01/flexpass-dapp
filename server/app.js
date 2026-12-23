@@ -121,13 +121,17 @@ export function createApp({ razorpay, flexPass, keyId, keySecret, webhookSecret,
       const minted = await flexPass.passByPaymentRef(paymentRef).catch(() => 0n)
       if (minted !== 0n) return { tokenId: minted.toString() }
 
-      // Only a contract revert proves nothing was minted; anything else might still land
-      if (err?.code !== 'CALL_EXCEPTION') {
+      // Only a contract revert, or the node refusing a mint the minter can't pay gas for, proves
+      // nothing was minted; anything else might still land
+      if (err?.code !== 'CALL_EXCEPTION' && err?.code !== 'INSUFFICIENT_FUNDS') {
         console.error(`Pass issuance failed for paid order ${orderId}:`, err)
         throw new HttpError(502, `Payment received, but the pass could not be issued yet. Contact support with order ${orderId}.`)
       }
 
-      const reason = err.reason ?? 'contract rejected the pass'
+      if (err.code === 'INSUFFICIENT_FUNDS') {
+        console.error('The minter wallet is out of gas money: send it Base Sepolia ETH, or Razorpay payments will keep being refunded.')
+      }
+      const reason = err.code === 'INSUFFICIENT_FUNDS' ? 'the payment service is temporarily out of gas' : err.reason ?? 'contract rejected the pass'
       try {
         await razorpay.payments.refund(paymentId, { amount: payment.amount })
       } catch (refundErr) {

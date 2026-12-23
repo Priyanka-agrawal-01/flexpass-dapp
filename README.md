@@ -112,7 +112,7 @@ Pricing is hourly, rounded up to the next hour, with at most 30 days per purchas
 npm test
 ```
 
-29 tests: 15 for the contract (pricing, extension, transfers, revocation, metadata, minter permissions) and 14 for the payment API. The API tests run the real server against the real contract on Hardhat's chain, with Razorpay stubbed: signature checks, single minting under concurrent calls, captures, refunds, the webhook and cross-origin access.
+30 tests: 15 for the contract (pricing, extension, transfers, revocation, metadata, minter permissions) and 15 for the payment API. The API tests run the real server against the real contract on Hardhat's chain, with Razorpay stubbed: signature checks, single minting under concurrent calls, captures, refunds (including when the minter is out of gas), the webhook and cross-origin access.
 
 ## Security notes
 
