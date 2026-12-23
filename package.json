@@ -9,6 +9,7 @@
     "server": "node server/index.js",
     "chain": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy-local.cjs --network localhost",
+    "deploy:sepolia": "hardhat compile --quiet && node scripts/deploy-sepolia.cjs",
     "fund:local": "node scripts/fund-local.cjs",
     "build": "tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
@@ -55,5 +56,8 @@
   "main": "postcss.config.js",
   "keywords": [],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "engines": {
+    "node": ">=20.12"
+  }
 }

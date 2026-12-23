@@ -199,6 +199,25 @@ describe("Razorpay payment API", function () {
     assert.equal(await flex.balanceOf(alice.address), 1n);
   });
 
+  it("lets the deployed website call it from another origin (CORS)", async function () {
+    const { createApp, parseInrRate } = await import("../server/app.js");
+    const website = "https://flexpass.example";
+    const app = createApp({ razorpay, flexPass: null, keyId: KEY_ID, keySecret: KEY_SECRET, paisePerUsd: parseInrRate("84"), corsOrigin: website });
+    const corsServer = app.listen(0);
+    await new Promise((resolve) => corsServer.once("listening", resolve));
+    const url = `http://127.0.0.1:${corsServer.address().port}/api/razorpay`;
+    try {
+      const preflight = await fetch(`${url}/order`, { method: "OPTIONS" });
+      assert.equal(preflight.status, 204);
+      assert.equal(preflight.headers.get("access-control-allow-origin"), website);
+      assert.match(preflight.headers.get("access-control-allow-headers"), /Content-Type/);
+      const status = await fetch(`${url}/status`);
+      assert.equal(status.headers.get("access-control-allow-origin"), website);
+    } finally {
+      corsServer.close();
+    }
+  });
+
   it("reports that it is up", async function () {
     const res = await fetch(`${baseUrl}/api/razorpay/status`);
     assert.equal(res.status, 200);

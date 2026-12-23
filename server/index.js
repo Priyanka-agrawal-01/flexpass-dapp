@@ -38,7 +38,8 @@ export async function startServer(env = process.env) {
 
   const rpcUrl = requireEnv('RPC_URL')
   const contractAddress = requireEnv('FLEXPASS_CONTRACT_ADDRESS')
-  const provider = new ethers.JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true })
+  // No request cache: back-to-back mints must each see the minter's latest nonce
+  const provider = new ethers.JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true, cacheTimeout: -1 })
   const minterWallet = new ethers.Wallet(requireEnv('MINTER_PRIVATE_KEY'), provider)
   const flexPass = new ethers.Contract(contractAddress, FLEXPASS_ABI, minterWallet)
 

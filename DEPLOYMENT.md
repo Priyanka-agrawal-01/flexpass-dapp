@@ -1,6 +1,6 @@
 # FlexPass Deployment Guide
 
-FlexPass currently runs locally (see the README's Getting started). This guide covers Razorpay setup and what it takes to deploy to a public test network.
+This guide covers Razorpay setup and putting FlexPass live on free services: the contract on **Base Sepolia** (a public test network), the payment server on **Render**, and the website on **Vercel**.
 
 ## 💳 Razorpay Payments
 
@@ -18,30 +18,50 @@ If anything is missing, `npm run dev` prints exactly what, and checkout shows th
 
 To keep the chain (and its passes) running across restarts of the app, run `npm run chain` in its own terminal; `npm run dev` then reuses it and deploys to it if needed. `npm run dev:app` runs only the website, and `npm run server` only the payment API.
 
-## 🌐 Deploying to a public network
+## 🌐 Going live (Base Sepolia + Render + Vercel)
 
-This is not set up yet. Deploying to Base Sepolia (a free test network) takes four pieces:
+Everything below is free. Do the steps in order: each one needs a value from the one before.
 
-### 1. Contract
-- Add a `baseSepolia` network (RPC `https://sepolia.base.org`, your deployer key from an environment variable) to `hardhat.config.cjs`.
-- Deploy `FlexPass` with Base Sepolia's USDC address, `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. The constructor takes the USDC address.
-- Keep the optimizer settings from `hardhat.config.cjs` (enabled, 200 runs). FlexPass needs them to stay under the 24 KB contract size limit, and verification on Basescan must use the same settings.
+### 1. Deploy the contract to Base Sepolia
+1. Run `npm run deploy:sepolia`. The first run creates a **deployer wallet**, saves its key in `.env.sepolia` (git-ignored, never share it), and prints its address.
+2. Send that address free Base Sepolia test ETH from a faucet, for example the [Coinbase faucet](https://portal.cdp.coinbase.com/products/faucet) or the [Superchain faucet](https://console.optimism.io/faucet). 0.01 ETH is plenty.
+3. Run `npm run deploy:sepolia` again. It deploys FlexPass, creates the payment server's **minter wallet**, funds it with 0.003 ETH for gas, authorizes it, and makes `LOCAL_OWNER_ADDRESS` from `.env.local` the owner (set `OWNER_ADDRESS` in `.env.sepolia` to choose another). Then it prints the settings for the next steps.
 
-### 2. Minter wallet
-- Create a separate wallet for the payment server and fund it with a little Base Sepolia ETH for gas.
-- From the owner wallet, call `setMinter(<minter address>)` on FlexPass.
+Re-running it later just prints the settings again, and an interrupted run picks up where it stopped.
 
-### 3. Payment server
-- Deploy `server/` to any Node 20.12+ host (Render, Railway, a VPS) and start it with `npm run server`. It listens on `PORT` (default 3001).
-- Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `USD_INR_RATE`, `RPC_URL`, `FLEXPASS_CONTRACT_ADDRESS`, `MINTER_PRIVATE_KEY`, and `CORS_ORIGIN` (the website's URL).
-- Recommended: in the Razorpay Dashboard, add a webhook to `https://<server>/api/razorpay/webhook` for `payment.captured`, and set `RAZORPAY_WEBHOOK_SECRET`. This mints passes for buyers whose browser closed before the payment was confirmed.
+### 2. Payment server on Render
+1. Sign in at [render.com](https://render.com) with GitHub, then **New → Blueprint** and pick the `flexpass-dapp` repository. Render reads `render.yaml`.
+2. Fill in the values it asks for:
+   - `FLEXPASS_CONTRACT_ADDRESS` and `MINTER_PRIVATE_KEY`: from `.env.sepolia`
+   - `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`: from `.env.local`
+   - `CORS_ORIGIN`: your Vercel address from step 3, for example `https://flexpass-dapp.vercel.app`. If you don't know it yet, enter that guess and fix it after step 3.
+3. Once deployed, open `https://<your-service>.onrender.com/api/razorpay/status`. It should show `{"ok":true}`. If not, the service's **Logs** say what's missing.
+4. If your Razorpay keys have an IP whitelist, it must include Render's outbound IPs (service → **Connect → Outbound**), or use keys without a whitelist.
+
+The free plan sleeps after about 15 minutes without traffic, so the first payment after a quiet spell can take up to a minute.
+
+### 3. Website on Vercel
+1. Sign in at [vercel.com](https://vercel.com) with GitHub, then **Add New → Project** and import `flexpass-dapp`. Vercel detects Vite. `vercel.json` makes links like `/buy` work on refresh.
+2. Under **Environment Variables**, add:
+   ```
+   VITE_CHAIN_ID=84532
+   VITE_FLEXPASS_CONTRACT_ADDRESS=<from npm run deploy:sepolia>
+   VITE_USDC_CONTRACT_ADDRESS=0x036CbD53842c5426634e7929541eC2318f3dCF7e
+   VITE_API_URL=https://<your-service>.onrender.com
+   ```
+3. Click **Deploy**. If the site's address differs from the `CORS_ORIGIN` you gave Render, update it there (no trailing slash). Render redeploys automatically.
+
+### 4. Try it
+- **Razorpay:** buy a pass with test UPI `success@razorpay`. The pass is minted on Base Sepolia and shows under My Passes and on [Basescan](https://sepolia.basescan.org).
+- **USDC:** connect Coinbase Wallet on Base Sepolia and get test USDC from [Circle's faucet](https://faucet.circle.com).
+- **Admin console:** connect the owner wallet.
+
+### Good to know
+- Keep `RAZORPAY_KEY_SECRET` and the private keys out of any `VITE_` variable, or they will be bundled into the public website.
+- The minter wallet pays gas for every Razorpay pass. If it runs low, send it more Base Sepolia ETH.
+- Optional: in the Razorpay Dashboard, add a webhook to `https://<your-service>.onrender.com/api/razorpay/webhook` for `payment.captured`, and set `RAZORPAY_WEBHOOK_SECRET` on Render. This mints passes for buyers whose browser closed before the payment was confirmed.
 - Run a single server instance. It queues mints in memory so the minter wallet's transactions don't collide.
-
-### 4. Website
-- Deploy to any static host (Vercel, Netlify): build command `npm run build`, output directory `dist`.
-- Set `VITE_CHAIN_ID=84532`, `VITE_FLEXPASS_CONTRACT_ADDRESS`, `VITE_USDC_CONTRACT_ADDRESS`, and `VITE_API_URL` (the payment server's URL).
-
-Keep `RAZORPAY_KEY_SECRET` and `MINTER_PRIVATE_KEY` out of any `VITE_` variable, or they will be bundled into the public website.
+- The Hardhat config enables the Solidity optimizer (200 runs), which FlexPass needs to stay under the 24 KB size limit. Use the same settings if you verify the contract on Basescan.
 
 ## 🆘 Troubleshooting
 

@@ -72,6 +72,7 @@ Add `--make-owner` to also make it the contract owner and use the admin console.
 | `npm run server` | Payment server only |
 | `npm run chain` | A standalone local chain, which `npm run dev` reuses so passes survive app restarts |
 | `npm run deploy:local` | Deploy the contracts to a running local chain |
+| `npm run deploy:sepolia` | Deploy to Base Sepolia for the live site (see [DEPLOYMENT.md](DEPLOYMENT.md)) |
 | `npm run fund:local -- <address> [--make-owner]` | Test ETH and USDC for an address, optionally making it the owner |
 | `npm test` | Contract and payment API tests |
 | `npm run build` | Type-check and build the website |
@@ -111,7 +112,7 @@ Pricing is hourly, rounded up to the next hour, with at most 30 days per purchas
 npm test
 ```
 
-28 tests: 15 for the contract (pricing, extension, transfers, revocation, metadata, minter permissions) and 13 for the payment API. The API tests run the real server against the real contract on Hardhat's chain, with Razorpay stubbed: signature checks, single minting under concurrent calls, captures, refunds and the webhook.
+29 tests: 15 for the contract (pricing, extension, transfers, revocation, metadata, minter permissions) and 14 for the payment API. The API tests run the real server against the real contract on Hardhat's chain, with Razorpay stubbed: signature checks, single minting under concurrent calls, captures, refunds, the webhook and cross-origin access.
 
 ## Security notes
 
@@ -119,4 +120,4 @@ npm test
 - `RAZORPAY_KEY_SECRET` and `MINTER_PRIVATE_KEY` are read only by the server. Never put them in a `VITE_` variable, or they would be bundled into the website.
 - Guest account keys are stored in the browser's localStorage. Clearing site data loses the passes unless the key was backed up.
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for deploying beyond your machine.
+See [DEPLOYMENT.md](DEPLOYMENT.md) to put it live (Base Sepolia, Render and Vercel, all free).

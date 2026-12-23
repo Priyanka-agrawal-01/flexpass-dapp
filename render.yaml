@@ -1,0 +1,27 @@
+# Render Blueprint for the Razorpay payment server (server/).
+# Render > New > Blueprint > pick this repo. Secrets marked sync: false are asked for on setup.
+services:
+  - type: web
+    name: flexpass-payments
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run server
+    healthCheckPath: /api/razorpay/status
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: RPC_URL
+        value: https://sepolia.base.org
+      - key: USD_INR_RATE
+        value: "84.00"
+      - key: FLEXPASS_CONTRACT_ADDRESS
+        sync: false
+      - key: MINTER_PRIVATE_KEY
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false

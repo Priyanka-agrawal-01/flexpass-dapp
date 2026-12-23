@@ -8,8 +8,8 @@ const ENV_FILE = path.join(ROOT, ".env.local");
 const LOCAL_RPC = "http://127.0.0.1:8545";
 const LOCAL_CHAIN_ID = 31337;
 
-// Updates or appends KEY=value lines in .env.local, leaving everything else untouched
-function upsertEnv(values, file = ENV_FILE) {
+// Updates or appends KEY=value lines in an env file (.env.local by default), leaving everything else untouched
+function upsertEnv(values, file = ENV_FILE, header = "# Local chain (written by npm run deploy:local / npm run dev)") {
   const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/) : [];
   const pending = new Map(Object.entries(values));
   const updated = lines.map((line) => {
@@ -21,7 +21,7 @@ function upsertEnv(values, file = ENV_FILE) {
   });
   while (updated.length && updated[updated.length - 1] === "") updated.pop();
   if (pending.size) {
-    updated.push("", "# Local chain (written by npm run deploy:local / npm run dev)");
+    if (!updated.includes(header)) updated.push("", header);
     for (const [key, value] of pending) updated.push(`${key}=${value}`);
   }
   fs.writeFileSync(file, updated.join("\n") + "\n");
