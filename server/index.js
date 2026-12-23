@@ -9,10 +9,9 @@ export class ConfigError extends Error {}
 const HINTS = {
   RAZORPAY_KEY_ID: 'Get test keys from the Razorpay Dashboard (Test Mode) > Account & Settings > API Keys.',
   RAZORPAY_KEY_SECRET: 'Shown once when you generate the API key in the Razorpay Dashboard.',
-  RPC_URL: '"npm run dev" fills this in for the local chain.',
-  FLEXPASS_CONTRACT_ADDRESS: '"npm run dev" fills this in for the local chain.',
-  MINTER_PRIVATE_KEY: '"npm run dev" fills this in for the local chain.',
-  USD_INR_RATE: 'For example 84.00.',
+  RPC_URL: 'For Base Sepolia use https://sepolia.base.org ("npm run dev" fills it in locally).',
+  FLEXPASS_CONTRACT_ADDRESS: '"npm run deploy:sepolia" prints it for Base Sepolia ("npm run dev" fills it in locally).',
+  MINTER_PRIVATE_KEY: 'For Base Sepolia it is in .env.sepolia ("npm run dev" fills it in locally).',
 }
 
 /**
@@ -22,16 +21,19 @@ const HINTS = {
 export async function startServer(env = process.env) {
   const requireEnv = (name) => {
     const value = env[name]
-    if (!value) throw new ConfigError(`Missing ${name} in .env.local. ${HINTS[name] ?? 'See .env.example.'}`)
+    if (!value) {
+      throw new ConfigError(`Missing ${name}. Set it in .env.local, or in your host's environment settings (e.g. Render > Environment). ${HINTS[name] ?? 'See .env.example.'}`)
+    }
     return value
   }
 
   const keyId = requireEnv('RAZORPAY_KEY_ID')
   const keySecret = requireEnv('RAZORPAY_KEY_SECRET')
   if (!keyId.startsWith('rzp_')) throw new ConfigError(`RAZORPAY_KEY_ID should start with rzp_test_ or rzp_live_. ${HINTS.RAZORPAY_KEY_ID}`)
+  if (!env.USD_INR_RATE) console.warn('USD_INR_RATE is not set, using 84.00')
   let paisePerUsd
   try {
-    paisePerUsd = parseInrRate(requireEnv('USD_INR_RATE'))
+    paisePerUsd = parseInrRate(env.USD_INR_RATE || '84.00')
   } catch (err) {
     throw err instanceof ConfigError ? err : new ConfigError(err.message)
   }

@@ -7,6 +7,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:app": "vite",
     "server": "node server/index.js",
+    "start": "node server/index.js",
     "chain": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy-local.cjs --network localhost",
     "deploy:sepolia": "hardhat compile --quiet && node scripts/deploy-sepolia.cjs",
