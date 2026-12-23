@@ -17,9 +17,13 @@ const RPC_URL = process.env.DEPLOY_RPC_URL || "https://sepolia.base.org";
 const USDC_ADDRESS = process.env.DEPLOY_USDC_ADDRESS || "0x036CbD53842c5426634e7929541eC2318f3dCF7e"; // Circle's Base Sepolia USDC
 const BASE_SEPOLIA_CHAIN_ID = 84532n;
 const EXPLORER = "https://sepolia.basescan.org";
-// Base Sepolia gas costs a tiny fraction of a gwei, so this pays for hundreds of Razorpay mints
-const MINTER_FUNDING = ethers.parseEther("0.0005");
+// The minter wallet pays the gas for every Razorpay pass. It is topped up towards this many passes'
+// worth (about 0.0005 ETH at Base Sepolia gas prices); if the deployer has less to spare, it gets what's left
+const MINTER_TARGET_PASSES = 150n;
 const SETUP_GAS = 300_000n; // funding the minter, setMinter and transferOwnership
+const MINT_GAS = 300_000n; // one issuePass, rounded up
+const MIN_PASSES = 5n; // the deploy waits until the minter can get gas for at least this many
+const LOW_PASSES = 20n; // below this, the summary suggests topping the minter up
 const HEADER = "# Base Sepolia deployment (npm run deploy:sepolia). SECRET: never share or commit this file.";
 const FAUCETS = [
   "https://portal.cdp.coinbase.com/products/faucet",
@@ -31,10 +35,15 @@ function readEnvFile(file) {
   return fs.existsSync(file) ? parseEnv(fs.readFileSync(file, "utf8")) : {};
 }
 
-function printSettings({ chainId, flexPassAddress, owner }) {
+const eth = (wei) => Number(ethers.formatEther(wei)).toFixed(6);
+
+function printSettings({ chainId, flexPassAddress, owner, minterAddress, minterBalance, passes }) {
   console.log(`
 FlexPass is live on Base Sepolia: ${EXPLORER}/address/${flexPassAddress}
 Owner (admin console): ${owner}
+Payment server wallet: ${minterAddress}
+  has ${eth(minterBalance)} ETH, enough gas for about ${passes} Razorpay passes${passes < LOW_PASSES ? `
+  (low: send more free faucet ETH to this address any time)` : ""}
 
 Website: Vercel > Project > Settings > Environment Variables
   VITE_CHAIN_ID=${chainId}
@@ -60,7 +69,7 @@ async function main() {
     console.log(`Created a deployer wallet: ${wallet.address}
 (its key is saved in ${path.basename(ENV_FILE)})
 
-Next: send it free Base Sepolia test ETH (about 0.001 ETH is enough) from a faucet, e.g.
+Next: send it free Base Sepolia test ETH (0.0001 ETH, one Coinbase faucet claim, is enough) from a faucet, e.g.
 ${FAUCETS.map((url) => `  ${url}`).join("\n")}
 Then run npm run deploy:sepolia again.`);
     return;
@@ -74,22 +83,22 @@ Then run npm run deploy:sepolia again.`);
   }
   const deployer = new ethers.Wallet(env.DEPLOYER_PRIVATE_KEY, provider);
   const artifact = require(path.join(ROOT, "artifacts/contracts/FlexPass.sol/FlexPass.json"));
+  // maxFeePerGas already allows for the base fee doubling, so it is a safe upper bound per unit of gas
+  const fees = await provider.getFeeData();
+  const gasPrice = fees.maxFeePerGas ?? fees.gasPrice;
 
   // Each step checks what is already done, so an interrupted run can simply be repeated
   let flexPassAddress = env.FLEXPASS_CONTRACT_ADDRESS;
   const isDeployed = !!flexPassAddress && (await provider.getCode(flexPassAddress)) !== "0x";
 
   if (!isDeployed) {
-    // Enough for the deploy and setup transactions at today's gas price (with a 2x margin), plus the minter's gas money
+    // Enough for the deploy and setup transactions; the minter gets whatever is left after that
     const factory = new ethers.ContractFactory(artifact.abi, artifact.bytecode, deployer);
-    const fees = await provider.getFeeData();
-    const gasPrice = fees.maxFeePerGas ?? fees.gasPrice;
     const deployGas = await provider.estimateGas({ ...(await factory.getDeployTransaction(USDC_ADDRESS)), from: deployer.address });
-    const needed = (deployGas + SETUP_GAS) * gasPrice * 2n + MINTER_FUNDING;
+    const needed = (deployGas + SETUP_GAS + MINT_GAS * MIN_PASSES) * gasPrice;
 
     const balance = await provider.getBalance(deployer.address);
     if (balance < needed) {
-      const eth = (wei) => Number(ethers.formatEther(wei)).toFixed(6);
       console.log(`The deployer wallet ${deployer.address} has ${eth(balance)} ETH; it needs about ${eth(needed)} ETH.
 Get free Base Sepolia test ETH from a faucet, e.g.
 ${FAUCETS.map((url) => `  ${url}`).join("\n")}
@@ -113,9 +122,19 @@ Then run npm run deploy:sepolia again.`);
     upsertEnv({ MINTER_PRIVATE_KEY: minterKey }, ENV_FILE, HEADER);
   }
   const minter = new ethers.Wallet(minterKey);
-  if ((await provider.getBalance(minter.address)) < MINTER_FUNDING / 2n) {
-    console.log(`Funding the minter wallet ${minter.address} with ${ethers.formatEther(MINTER_FUNDING)} ETH for gas...`);
-    await (await deployer.sendTransaction({ to: minter.address, value: MINTER_FUNDING })).wait();
+
+  // Top the minter up towards its target, keeping enough for the deployer's remaining setup transactions
+  const minterTarget = MINTER_TARGET_PASSES * MINT_GAS * gasPrice;
+  let minterBalance = await provider.getBalance(minter.address);
+  if (minterBalance < minterTarget / 2n) {
+    const spare = (await provider.getBalance(deployer.address)) - SETUP_GAS * gasPrice;
+    const wanted = minterTarget - minterBalance;
+    const amount = spare < wanted ? spare : wanted;
+    if (amount > MINT_GAS * gasPrice) {
+      console.log(`Funding the payment server wallet ${minter.address} with ${eth(amount)} ETH for gas...`);
+      await (await deployer.sendTransaction({ to: minter.address, value: amount })).wait();
+      minterBalance += amount;
+    }
   }
 
   // Hand ownership (admin console) to your own wallet: OWNER_ADDRESS in .env.sepolia,
@@ -132,7 +151,8 @@ Then run npm run deploy:sepolia again.`);
     await (await flexPass.transferOwnership(wantedOwner)).wait();
   }
 
-  printSettings({ chainId, flexPassAddress, owner: await flexPass.owner() });
+  const passes = gasPrice > 0n ? minterBalance / (MINT_GAS * gasPrice) : 0n;
+  printSettings({ chainId, flexPassAddress, owner: await flexPass.owner(), minterAddress: minter.address, minterBalance, passes });
 }
 
 main().catch((error) => {

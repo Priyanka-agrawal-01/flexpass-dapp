@@ -24,10 +24,10 @@ Everything below is free. Do the steps in order: each one needs a value from the
 
 ### 1. Deploy the contract to Base Sepolia
 1. Run `npm run deploy:sepolia`. The first run creates a **deployer wallet**, saves its key in `.env.sepolia` (git-ignored, never share it), and prints its address.
-2. Send that address free Base Sepolia test ETH from a faucet, for example the [Coinbase faucet](https://portal.cdp.coinbase.com/products/faucet) or the [Superchain faucet](https://console.optimism.io/faucet). 0.01 ETH is plenty.
-3. Run `npm run deploy:sepolia` again. It deploys FlexPass, creates the payment server's **minter wallet**, funds it with 0.003 ETH for gas, authorizes it, and makes `LOCAL_OWNER_ADDRESS` from `.env.local` the owner (set `OWNER_ADDRESS` in `.env.sepolia` to choose another). Then it prints the settings for the next steps.
+2. Send that address free Base Sepolia test ETH from a faucet, for example the [Coinbase faucet](https://portal.cdp.coinbase.com/products/faucet) (Onchain Tools → Faucet, Base Sepolia, ETH) or the [Superchain faucet](https://console.optimism.io/faucet). One Coinbase claim (0.0001 ETH) is enough; the script works out the exact amount from the current gas price.
+3. Run `npm run deploy:sepolia` again. It deploys FlexPass, creates the payment server's **minter wallet**, gives it the leftover ETH as gas money (it pays the gas for every Razorpay pass), authorizes it, and makes `LOCAL_OWNER_ADDRESS` from `.env.local` the owner (set `OWNER_ADDRESS` in `.env.sepolia` to choose another). Then it prints the settings for the next steps, including how many passes the minter's gas covers.
 
-Re-running it later just prints the settings again, and an interrupted run picks up where it stopped.
+To top the minter up later, send faucet ETH straight to its address, or to the deployer and re-run the script. Re-running is always safe: an interrupted run picks up where it stopped.
 
 ### 2. Payment server on Render
 1. Sign in at [render.com](https://render.com) with GitHub, then **New → Blueprint** and pick the `flexpass-dapp` repository. Render reads `render.yaml`.
@@ -58,7 +58,7 @@ The free plan sleeps after about 15 minutes without traffic, so the first paymen
 
 ### Good to know
 - Keep `RAZORPAY_KEY_SECRET` and the private keys out of any `VITE_` variable, or they will be bundled into the public website.
-- The minter wallet pays gas for every Razorpay pass. If it runs low, send it more Base Sepolia ETH.
+- The minter wallet pays gas for every Razorpay pass. If it runs out, Razorpay payments are refunded instead of minted, so send it more Base Sepolia ETH when the deploy script reports it low.
 - Optional: in the Razorpay Dashboard, add a webhook to `https://<your-service>.onrender.com/api/razorpay/webhook` for `payment.captured`, and set `RAZORPAY_WEBHOOK_SECRET` on Render. This mints passes for buyers whose browser closed before the payment was confirmed.
 - Run a single server instance. It queues mints in memory so the minter wallet's transactions don't collide.
 - The Hardhat config enables the Solidity optimizer (200 runs), which FlexPass needs to stay under the 24 KB size limit. Use the same settings if you verify the contract on Basescan.
