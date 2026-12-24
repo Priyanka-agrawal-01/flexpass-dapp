@@ -1,6 +1,6 @@
 // `npm run dev`: everything for local development in ONE process, so Ctrl+C stops all of it.
 //   1. A local blockchain at 127.0.0.1:8545 with FlexPass deployed (reuses one already running)
-//   2. The Razorpay payment API on :3001, once Razorpay keys are in .env.local
+//   2. The Razorpay payment API on :3001 (or the next free port), once Razorpay keys are in .env.local
 //   3. The Vite dev server for the website
 // The local chain lives in memory, so passes reset when you stop this command.
 // `npm run dev:app` runs only the website.
@@ -44,6 +44,14 @@ function isPortInUse(port) {
   })
 }
 
+// First free port from `start`, so another app already on 3001 doesn't stop npm run dev
+async function findFreePort(start) {
+  for (let port = start; port < start + 20; port++) {
+    if (!(await isPortInUse(port))) return port
+  }
+  throw new Error(`No free port between ${start} and ${start + 19} for the payment API`)
+}
+
 async function hasContractCode(address) {
   if (!address) return false
   const response = await fetch(LOCAL_RPC, {
@@ -81,29 +89,36 @@ async function startLocalChain() {
 }
 
 // While Razorpay is off, answer the site's /api calls with the reason (instead of proxy errors)
-async function servePaymentsOff(reason) {
+async function servePaymentsOff(reason, port) {
   const { default: express } = await import('express')
   const app = express()
   app.use('/api', (req, res) => res.status(503).json({ error: `Razorpay checkout is off: ${reason}` }))
-  await new Promise((resolve) => app.listen(3001, resolve).on('error', resolve))
+  await new Promise((resolve) => app.listen(port, resolve).on('error', resolve))
 }
 
 async function startPaymentServer() {
   const env = readEnv()
+  // Not env.PORT: dev tools often set PORT for the website itself
+  const preferredPort = 3001
+  const port = await findFreePort(preferredPort)
+  if (port !== preferredPort) warn(`Port ${preferredPort} is used by another app, so the payment API uses port ${port}`)
+  // The Vite dev server forwards the website's /api calls here (see vite.config.ts)
+  process.env.PAYMENT_API_URL = `http://localhost:${port}`
+
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
     const reason = 'add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (Razorpay test keys) to .env.local, then restart npm run dev.'
     warn(`Razorpay checkout is OFF: ${reason}`)
-    return servePaymentsOff(reason)
+    return servePaymentsOff(reason, port)
   }
   if (!env.USD_INR_RATE) log('USD_INR_RATE is not set, using 84.00 (set it in .env.local to change)')
 
   const { startServer, ConfigError } = await import('../server/index.js')
   try {
-    await startServer({ USD_INR_RATE: '84.00', ...env })
+    await startServer({ USD_INR_RATE: '84.00', ...env, PORT: String(port) })
   } catch (err) {
     if (!(err instanceof ConfigError)) throw err
     warn(`Razorpay checkout is OFF: ${err.message}`)
-    return servePaymentsOff(err.message)
+    return servePaymentsOff(err.message, port)
   }
 }
 
