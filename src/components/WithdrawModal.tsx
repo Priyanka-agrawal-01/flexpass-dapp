@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { X, DollarSign, AlertCircle } from 'lucide-react'
+import { X, AlertCircle } from 'lucide-react'
 import { formatUnits, parseUnits } from 'viem'
 import { LoadingSpinner } from './LoadingSpinner'
 import { USDC_DECIMALS } from '@/config/constants'
@@ -64,41 +64,34 @@ export function WithdrawModal({ isOpen, onClose, available, onWithdrawn }: Withd
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-            Withdraw USDC
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <X className="w-5 h-5" />
+        <div className="modal-header">
+          <div>
+            <span className="label mb-1">Back office</span>
+            <h2 className="font-display text-3xl font-medium tracking-[-0.02em]">Withdraw USDC</h2>
+          </div>
+          <button onClick={onClose} className="icon-btn -mr-2" aria-label="Close">
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
-          {/* Available Balance */}
-          <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Available Balance
-              </span>
-              <div className="flex items-center space-x-2">
-                <DollarSign className="w-4 h-4 text-gray-400" />
-                <span className="text-lg font-bold text-gray-900 dark:text-white">
-                  {availableBalance.toFixed(2)} USDC
-                </span>
-              </div>
-            </div>
+        <div className="space-y-5 p-6">
+          {/* Available balance */}
+          <div className="flex items-end justify-between gap-4 rounded-2xl border-[1.5px] border-dashed border-ink/40 p-4">
+            <span className="label mb-0">Available</span>
+            <span className="text-right">
+              <span className="font-display text-3xl font-bold leading-none">{availableBalance.toFixed(2)}</span>
+              <span className="ml-1.5 font-mono text-xs text-muted">USDC</span>
+            </span>
           </div>
 
-          {/* Amount Input */}
+          {/* Amount input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Withdrawal Amount
+            <label className="label" htmlFor="withdraw-amount">
+              Amount to withdraw
             </label>
             <div className="relative">
               <input
+                id="withdraw-amount"
                 type="number"
                 step="0.01"
                 min="0"
@@ -108,13 +101,13 @@ export function WithdrawModal({ isOpen, onClose, available, onWithdrawn }: Withd
                   setAmount(e.target.value)
                   setError('')
                 }}
-                className="input pr-16"
+                className="input pr-20 font-mono"
                 placeholder="0.00"
                 disabled={isLoading}
               />
               <button
                 onClick={handleMaxClick}
-                className="absolute right-2 top-1/2 transform -translate-y-1/2 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-3 py-1 text-xs font-bold text-accent hover:bg-accent/10"
                 disabled={isLoading}
               >
                 MAX
@@ -122,34 +115,29 @@ export function WithdrawModal({ isOpen, onClose, available, onWithdrawn }: Withd
             </div>
           </div>
 
-          {/* Error Message */}
           {error && (
-            <div className="flex items-center space-x-2 text-red-600 dark:text-red-400 text-sm">
-              <AlertCircle className="w-4 h-4" />
+            <div className="notice-error">
+              <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Warning */}
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-            <div className="flex items-start space-x-3">
-              <AlertCircle className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mt-0.5" />
-              <div className="text-sm text-yellow-800 dark:text-yellow-200">
-                <p className="font-medium mb-1">Important Notes:</p>
-                <ul className="list-disc list-inside space-y-1 text-xs">
-                  <li>Withdrawals are processed immediately on-chain</li>
-                  <li>Gas fees will be deducted from your wallet</li>
-                  <li>This action cannot be undone</li>
-                </ul>
-              </div>
+          <div className="notice-warn">
+            <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
+            <div>
+              <p className="mb-1 font-semibold">Good to know</p>
+              <ul className="list-inside list-disc space-y-1 text-xs text-muted">
+                <li>Withdrawals happen immediately on-chain</li>
+                <li>Gas fees are paid from your wallet</li>
+                <li>This cannot be undone</li>
+              </ul>
             </div>
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex justify-end space-x-3 p-6 border-t border-gray-200 dark:border-gray-700">
-          <button 
-            onClick={onClose} 
+        <div className="modal-footer">
+          <button
+            onClick={onClose}
             className="btn-outline"
             disabled={isLoading}
           >
@@ -158,7 +146,7 @@ export function WithdrawModal({ isOpen, onClose, available, onWithdrawn }: Withd
           <button
             onClick={handleWithdraw}
             disabled={isLoading || !amount || parseFloat(amount) <= 0}
-            className="btn-primary flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn-primary"
           >
             {isLoading ? (
               <>
@@ -166,10 +154,7 @@ export function WithdrawModal({ isOpen, onClose, available, onWithdrawn }: Withd
                 <span>Processing...</span>
               </>
             ) : (
-              <>
-                <DollarSign className="w-4 h-4" />
-                <span>Withdraw {amount ? `$${parseFloat(amount).toFixed(2)}` : ''} USDC</span>
-              </>
+              <span>Withdraw {amount ? `${parseFloat(amount).toFixed(2)} ` : ''}USDC</span>
             )}
           </button>
         </div>

@@ -25,8 +25,8 @@ export function ChainStatusBanner() {
   if (!isError) return null
 
   return (
-    <div className="bg-red-600 text-white text-sm px-4 py-2">
-      <div className="max-w-7xl mx-auto flex items-center justify-center space-x-2 text-center">
+    <div className="bg-accent px-4 py-2.5 text-sm font-semibold text-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 text-center">
         <AlertTriangle className="w-4 h-4 flex-shrink-0" />
         <span>{CHAIN_UNREACHABLE}</span>
       </div>

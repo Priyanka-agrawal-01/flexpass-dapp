@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Wallet, Copy, Check, ChevronDown, KeyRound } from 'lucide-react'
+import { Wallet, Copy, Check, ChevronDown, KeyRound, LogOut } from 'lucide-react'
 import { useWallet } from '@/hooks/useWallet'
 import { getGuestKey } from '@/lib/guestConnector'
 import { AddBalanceModal } from './AddBalanceModal'
@@ -45,15 +45,16 @@ export function WalletButton() {
       <div className="relative" ref={menuRef}>
         <button
           onClick={() => setShowMenu((open) => !open)}
-          className="btn-primary flex items-center space-x-2"
+          className="btn-primary py-2"
           disabled={isConnecting}
+          aria-expanded={showMenu}
         >
-          <Wallet className="w-4 h-4" />
+          <Wallet className="h-4 w-4" />
           <span>{isConnecting ? 'Connecting...' : 'Connect'}</span>
-          <ChevronDown className="w-4 h-4" />
+          <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${showMenu ? 'rotate-180' : ''}`} />
         </button>
         {showMenu && (
-          <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-soft-lg p-2 z-40">
+          <div className="absolute right-0 z-40 mt-3 w-80 animate-slide-up rounded-2xl border-[1.5px] border-ink bg-card p-2 shadow-2xl">
             <ConnectOptions compact onDone={() => setShowMenu(false)} />
           </div>
         )}
@@ -63,19 +64,15 @@ export function WalletButton() {
 
   return (
     <>
-      <div className="flex items-center space-x-2 sm:space-x-3">
-        {/* USDC Balance */}
+      <div className="flex items-center gap-2">
+        {/* USDC balance */}
         {!isGuest && (
-          <div className="hidden lg:flex items-center space-x-2 bg-gray-100 dark:bg-gray-700 px-3 py-2 rounded-lg">
-            <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-              <span className="text-xs font-bold text-white">$</span>
-            </div>
-            <span className="text-sm font-medium text-gray-900 dark:text-white">
-              {parseFloat(usdcBalance).toFixed(2)} USDC
-            </span>
+          <div className="hidden items-center gap-2 rounded-full border-[1.5px] border-line px-3.5 py-1.5 lg:flex">
+            <span className="font-mono text-sm font-bold">{parseFloat(usdcBalance).toFixed(2)}</span>
+            <span className="text-xs text-muted">USDC</span>
             <button
               onClick={() => setShowAddBalance(true)}
-              className="text-xs text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium"
+              className="text-xs font-bold text-accent hover:underline"
             >
               Add
             </button>
@@ -83,39 +80,49 @@ export function WalletButton() {
         )}
 
         {/* Account */}
-        <div className="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 px-3 py-2 rounded-lg">
-          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+        <div className="flex items-center gap-2 rounded-full border-[1.5px] border-ink px-3 py-1.5">
+          <span className="h-2 w-2 rounded-full bg-forest" aria-hidden="true" />
           {isGuest && (
-            <span className="text-xs font-semibold text-primary-700 dark:text-primary-300 bg-primary-100 dark:bg-primary-900 px-1.5 py-0.5 rounded">
+            <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
               Guest
             </span>
           )}
-          <span className="hidden sm:inline text-sm font-mono text-gray-900 dark:text-white">
+          <span className="hidden font-mono text-sm sm:inline">
             {formatAddress(address!)}
           </span>
           <button
             onClick={() => copy(address!, 'address')}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors duration-200"
+            className="text-muted transition-colors duration-200 hover:text-ink"
             title="Copy address"
+            aria-label="Copy address"
           >
-            {copied === 'address' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+            {copied === 'address' ? <Check className="h-4 w-4 text-forest" /> : <Copy className="h-4 w-4" />}
           </button>
           {isGuest && (
             <button
               onClick={backUpGuestKey}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors duration-200"
+              className="text-muted transition-colors duration-200 hover:text-ink"
               title="Back up guest account key"
+              aria-label="Back up guest account key"
             >
-              {copied === 'key' ? <Check className="w-4 h-4 text-green-500" /> : <KeyRound className="w-4 h-4" />}
+              {copied === 'key' ? <Check className="h-4 w-4 text-forest" /> : <KeyRound className="h-4 w-4" />}
             </button>
           )}
         </div>
 
         <button
           onClick={disconnect}
-          className="btn-outline text-sm px-3 py-2"
+          className="btn-outline btn-sm hidden sm:inline-flex"
         >
           {isGuest ? 'Sign out' : 'Disconnect'}
+        </button>
+        <button
+          onClick={disconnect}
+          className="icon-btn sm:hidden"
+          title={isGuest ? 'Sign out' : 'Disconnect'}
+          aria-label={isGuest ? 'Sign out' : 'Disconnect'}
+        >
+          <LogOut className="h-4 w-4" />
         </button>
       </div>
 

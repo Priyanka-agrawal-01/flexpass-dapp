@@ -1,16 +1,20 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Clock, ExternalLink, RotateCcw, Trash2, Eye, Copy, Check } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, ExternalLink, RotateCcw, Trash2 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { useWallet } from '@/hooks/useWallet'
 import { usePass } from '@/hooks/usePasses'
 import { useProviders } from '@/hooks/useProviders'
+import { useCountdown } from '@/hooks/useCountdown'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
 import { ProviderLogo } from '@/components/ProviderLogo'
+import { PageHeader } from '@/components/PageHeader'
+import { STAMP_CLASSES, Ticket, TicketProgress } from '@/components/Ticket'
 import { ContractNotConfigured } from '@/pages/Dashboard'
 import { BLOCK_EXPLORER_URL, FLEXPASS_ADDRESS } from '@/config/constants'
 import { errorMessage, revokePass } from '@/lib/flexPass'
+import { formatHours, providerDescription, serial, ticketTone, usd } from '@/lib/format'
 
 export function PassDetail() {
   const { tokenId: tokenIdParam } = useParams<{ tokenId: string }>()
@@ -20,32 +24,10 @@ export function PassDetail() {
   const { address } = useWallet()
   const { pass, isLoading, error } = usePass(tokenId)
   const { getProvider } = useProviders()
-  const [timeLeft, setTimeLeft] = useState<string>('')
-  const [isExpired, setIsExpired] = useState(false)
+  const { secondsLeft, isExpired, label } = useCountdown(pass?.expiryTimestamp)
   const [copied, setCopied] = useState(false)
   const [isRevoking, setIsRevoking] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-
-  // Update countdown
-  useEffect(() => {
-    if (!pass) return
-    const expiry = pass.expiryTimestamp * 1000
-
-    const updateCountdown = () => {
-      if (Date.now() >= expiry) {
-        setIsExpired(true)
-        setTimeLeft('Expired')
-        return
-      }
-
-      setIsExpired(false)
-      setTimeLeft(formatDistanceToNow(expiry, { addSuffix: true }))
-    }
-
-    updateCountdown()
-    const interval = setInterval(updateCountdown, 1000)
-    return () => clearInterval(interval)
-  }, [pass])
 
   const provider = pass ? getProvider(pass.providerId) : undefined
   const isOwner = !!pass?.owner && !!address && pass.owner.toLowerCase() === address.toLowerCase()
@@ -84,7 +66,7 @@ export function PassDetail() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center py-12">
+      <div className="flex justify-center py-16 text-accent">
         <LoadingSpinner size="lg" />
       </div>
     )
@@ -92,216 +74,146 @@ export function PassDetail() {
 
   if (error || !pass) {
     return (
-      <div className="text-center py-12">
-        <h2 className="text-xl font-semibold text-red-600 dark:text-red-400 mb-2">
-          Pass Not Found
+      <div className="mx-auto max-w-md py-12 text-center">
+        <h2 className="h-display mb-3 text-4xl">
+          Pass <em>not found.</em>
         </h2>
-        <p className="text-gray-600 dark:text-gray-400 mb-4 break-words">
+        <p className="mb-8 break-words text-muted">
           {error ?? `FlexPass #${tokenIdParam} does not exist.`}
         </p>
         <Link to="/dashboard" className="btn-primary">
-          Back to My Passes
+          Back to my passes
         </Link>
       </div>
     )
   }
 
-  const statusLabel = isRevoked ? 'Revoked' : isExpired ? 'Expired' : 'Active'
   const isInactive = isRevoked || isExpired
+  const statusLabel = isRevoked ? 'Revoked' : isExpired ? 'Expired' : 'Valid'
+  const tone = isInactive ? 'cream' : ticketTone(pass.providerId, provider?.name)
+  const name = provider?.name ?? 'Unknown service'
+  const totalHours = Math.round(pass.durationSeconds / 3600)
+
+  const details: Array<{ label: string; value: React.ReactNode }> = [
+    { label: 'Status', value: <span className={isInactive ? 'text-danger' : 'text-forest'}>{statusLabel}</span> },
+    {
+      label: 'Token ID',
+      value: (
+        <button onClick={copyTokenId} className="inline-flex items-center gap-1.5 hover:text-accent" title="Copy token ID">
+          #{tokenId} {copied ? <Check className="h-3.5 w-3.5 text-forest" /> : <Copy className="h-3.5 w-3.5 opacity-60" />}
+        </button>
+      ),
+    },
+    { label: 'Service', value: name },
+    { label: 'Rate', value: `${usd(provider?.hourlyRateUsdc ?? 0)}/h` },
+    { label: 'Total time', value: formatHours(totalHours) },
+    { label: 'Value', value: usd(pass.pricePaid) },
+    { label: 'Purchased', value: new Date(pass.purchaseTimestamp * 1000).toLocaleString() },
+    { label: 'Expires', value: new Date(pass.expiryTimestamp * 1000).toLocaleString() },
+  ]
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex items-center space-x-4">
-        <Link
-          to="/dashboard"
-          className="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            FlexPass #{tokenId}
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            {provider?.name} Subscription Pass
-          </p>
-        </div>
-      </div>
+    <div className="space-y-12">
+      <PageHeader
+        back={{ to: '/dashboard', label: 'My passes' }}
+        kicker={`${name} pass`}
+        title={<>Pass <em>Nº {serial(tokenId)}</em></>}
+      />
 
-      {/* Main Card */}
-      <div className="card space-y-6">
-        {/* Provider Info */}
-        <div className="flex items-center space-x-4">
-          <ProviderLogo name={provider?.name} logoUrl={provider?.logoUrl} size="lg" />
-          <div className="flex-1">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-              {provider?.name || 'Unknown Provider'}
-            </h2>
-            <p className="text-gray-600 dark:text-gray-400">
-              ${((provider?.hourlyRateUsdc || 0) / 1000000).toFixed(2)}/hour
-            </p>
-          </div>
-          <div className={`w-4 h-4 rounded-full ${
-            isInactive ? 'bg-red-500' : 'bg-green-500 animate-pulse-slow'
-          }`}></div>
-        </div>
-
-        {/* Status */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-4">
-            <div className="flex items-center space-x-2 mb-2">
-              <Clock className="w-4 h-4 text-gray-400" />
-              <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Status
+      <div className="grid items-start gap-12 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="space-y-8">
+          <div className="ticket-shadow">
+            <Ticket tone={tone} serial={serial(tokenId)} faded={isInactive} size="lg">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold uppercase tracking-[0.22em] opacity-70">
+                  Admit one · {formatHours(totalHours)}
+                </span>
+                <ProviderLogo name={provider?.name} logoUrl={provider?.logoUrl} size="sm" />
+              </div>
+              <span className="mt-3 truncate font-display text-5xl font-bold leading-none tracking-[-0.02em] sm:text-6xl">
+                {name}
               </span>
-            </div>
-            <p className={`text-lg font-semibold ${
-              isInactive ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'
-            }`}>
-              {statusLabel}
-            </p>
-            {!isRevoked && (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {timeLeft}
-              </p>
-            )}
+              <span className="mt-2 text-sm opacity-75">{providerDescription(provider?.name)}</span>
+
+              <div className="mt-auto flex items-end justify-between gap-4 pt-8">
+                <div className="min-w-0">
+                  <span className="block text-[11px] uppercase tracking-[0.2em] opacity-60">
+                    {isRevoked ? 'Revoked' : isExpired ? 'Expired' : 'Time left'}
+                  </span>
+                  {isInactive ? (
+                    <span className="font-mono text-xl font-bold">
+                      {isRevoked ? 'No longer valid' : formatDistanceToNow(pass.expiryTimestamp * 1000, { addSuffix: true })}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-4xl font-bold tracking-[-0.02em] sm:text-5xl">{label}</span>
+                  )}
+                </div>
+                <span className={`stamp flex-shrink-0 text-sm ${isInactive ? 'text-[#b42318]' : STAMP_CLASSES[tone]}`}>
+                  {statusLabel}
+                </span>
+              </div>
+
+              {!isInactive && (
+                <div className="mt-5">
+                  <TicketProgress percent={(secondsLeft / pass.durationSeconds) * 100} />
+                </div>
+              )}
+            </Ticket>
           </div>
 
-          <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-4">
-            <div className="flex items-center space-x-2 mb-2">
-              <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Token ID
-              </span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <p className="text-lg font-semibold text-gray-900 dark:text-white font-mono">
-                #{tokenId}
-              </p>
-              <button
-                onClick={copyTokenId}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors duration-200"
+          {actionError && <p className="notice-error break-words">{actionError}</p>}
+
+          {isOwner && (
+            <div className="flex flex-wrap gap-3">
+              {!isExpired && (
+                <button onClick={handleAccess} className="btn-primary">
+                  Open {name} <ArrowUpRight className="h-4 w-4" />
+                </button>
+              )}
+              <Link
+                to={`/buy?provider=${pass.providerId}&extend=${tokenId}`}
+                className={isExpired ? 'btn-primary' : 'btn-outline'}
               >
-                {copied ? (
-                  <Check className="w-4 h-4 text-green-500" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
+                <RotateCcw className="h-4 w-4" />
+                {isExpired ? 'Renew pass' : 'Extend pass'}
+              </Link>
+              <button onClick={handleRevoke} disabled={isRevoking} className="btn-danger">
+                {isRevoking ? <LoadingSpinner size="sm" /> : <Trash2 className="h-4 w-4" />}
+                Revoke pass
               </button>
             </div>
-          </div>
-        </div>
-
-        {/* Progress Bar */}
-        {!isInactive && (
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
-              <span>Time Remaining</span>
-              <span>{timeLeft}</span>
-            </div>
-            <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
-              <div
-                className="bg-primary-500 h-3 rounded-full transition-all duration-1000"
-                style={{
-                  width: `${Math.max(0, Math.min(100,
-                    ((pass.expiryTimestamp * 1000 - Date.now()) / (pass.durationSeconds * 1000)) * 100
-                  ))}%`
-                }}
-              ></div>
-            </div>
-          </div>
-        )}
-
-        {/* Metadata */}
-        <div className="space-y-4">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Pass Details
-          </h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div>
-              <span className="text-gray-600 dark:text-gray-400">Purchased:</span>
-              <p className="font-medium text-gray-900 dark:text-white">
-                {new Date(pass.purchaseTimestamp * 1000).toLocaleString()}
-              </p>
-            </div>
-
-            <div>
-              <span className="text-gray-600 dark:text-gray-400">Expires:</span>
-              <p className="font-medium text-gray-900 dark:text-white">
-                {new Date(pass.expiryTimestamp * 1000).toLocaleString()}
-              </p>
-            </div>
-
-            <div>
-              <span className="text-gray-600 dark:text-gray-400">Total duration:</span>
-              <p className="font-medium text-gray-900 dark:text-white">
-                {Math.round(pass.durationSeconds / 3600)} hours
-              </p>
-            </div>
-
-            <div>
-              <span className="text-gray-600 dark:text-gray-400">Value:</span>
-              <p className="font-medium text-gray-900 dark:text-white">
-                ${(pass.pricePaid / 1000000).toFixed(2)}
-              </p>
-            </div>
-
-            <div className="md:col-span-2">
-              <span className="text-gray-600 dark:text-gray-400">Owner:</span>
-              <p className="font-mono text-gray-900 dark:text-white break-all">
-                {pass.owner ?? 'None (revoked)'}{isOwner && ' (you)'}
-              </p>
-            </div>
-          </div>
-
-          {BLOCK_EXPLORER_URL && !isRevoked && (
-            <a
-              href={`${BLOCK_EXPLORER_URL}/token/${FLEXPASS_ADDRESS}?a=${tokenId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center space-x-2 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300"
-            >
-              <span>View NFT on Block Explorer</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
           )}
         </div>
 
-        {actionError && (
-          <p className="text-sm text-red-600 dark:text-red-400 break-words">{actionError}</p>
-        )}
+        <div className="ticket-shadow">
+          <div className="receipt">
+            <span className="label">Pass details</span>
+            <div className="mt-2 divide-y-[1.5px] divide-dashed divide-line">
+              {details.map(({ label: rowLabel, value }) => (
+                <div key={rowLabel} className="flex justify-between gap-4 py-2.5 text-sm">
+                  <span className="text-muted">{rowLabel}</span>
+                  <span className="text-right font-mono">{value}</span>
+                </div>
+              ))}
+              <div className="py-2.5 text-sm">
+                <span className="text-muted">Owner</span>
+                {isOwner && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">You</span>}
+                <p className="mt-1 break-all font-mono">{pass.owner ?? 'None (revoked)'}</p>
+              </div>
+            </div>
 
-        {/* Actions */}
-        {isOwner && (
-          <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-            {!isExpired && (
-              <button
-                onClick={handleAccess}
-                className="btn-primary flex items-center space-x-2"
+            {BLOCK_EXPLORER_URL && !isRevoked && (
+              <a
+                href={`${BLOCK_EXPLORER_URL}/token/${FLEXPASS_ADDRESS}?a=${tokenId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
               >
-                <Eye className="w-4 h-4" />
-                <span>Access Service</span>
-              </button>
+                View NFT on block explorer <ExternalLink className="h-4 w-4" />
+              </a>
             )}
-            <Link
-              to={`/buy?provider=${pass.providerId}&extend=${tokenId}`}
-              className={`${isExpired ? 'btn-primary' : 'btn-outline'} flex items-center space-x-2`}
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>{isExpired ? 'Renew Pass' : 'Extend Pass'}</span>
-            </Link>
-
-            <button
-              onClick={handleRevoke}
-              disabled={isRevoking}
-              className="btn-outline text-red-600 dark:text-red-400 border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center space-x-2"
-            >
-              {isRevoking ? <LoadingSpinner size="sm" /> : <Trash2 className="w-4 h-4" />}
-              <span>Revoke Pass</span>
-            </button>
           </div>
-        )}
+        </div>
       </div>
     </div>
   )

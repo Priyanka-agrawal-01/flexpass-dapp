@@ -1,5 +1,5 @@
 import React from 'react'
-import { Clock, Calendar } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import type { DurationUnit } from '@/types'
 
 interface DurationInputProps {
@@ -9,11 +9,16 @@ interface DurationInputProps {
   onUnitChange: (unit: DurationUnit) => void
 }
 
-export function DurationInput({ 
-  duration, 
-  unit, 
-  onDurationChange, 
-  onUnitChange 
+const PRESETS: Record<DurationUnit, number[]> = {
+  hours: [1, 3, 6, 12, 24],
+  days: [1, 3, 7, 14, 30],
+}
+
+export function DurationInput({
+  duration,
+  unit,
+  onDurationChange,
+  onUnitChange
 }: DurationInputProps) {
   // The contract allows at most 30 days per purchase or extension
   const maxFor = (u: DurationUnit) => (u === 'hours' ? 720 : 30)
@@ -24,87 +29,71 @@ export function DurationInput({
     if (duration > maxFor(next)) onDurationChange(maxFor(next))
   }
 
+  const unitWord = unit === 'hours' ? (duration === 1 ? 'hour' : 'hours') : (duration === 1 ? 'day' : 'days')
+
   return (
-    <div className="space-y-3">
-      {/* Unit Toggle */}
-      <div className="flex bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
-        <button
-          onClick={() => changeUnit('hours')}
-          className={`flex-1 flex items-center justify-center space-x-2 py-2 px-3 rounded-md text-sm font-medium transition-colors duration-200 ${
-            unit === 'hours'
-              ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
-              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-          }`}
-        >
-          <Clock className="w-4 h-4" />
-          <span>Hours</span>
-        </button>
-        <button
-          onClick={() => changeUnit('days')}
-          className={`flex-1 flex items-center justify-center space-x-2 py-2 px-3 rounded-md text-sm font-medium transition-colors duration-200 ${
-            unit === 'days'
-              ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
-              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-          }`}
-        >
-          <Calendar className="w-4 h-4" />
-          <span>Days</span>
-        </button>
+    <div className="space-y-6">
+      {/* Unit toggle */}
+      <div className="inline-flex rounded-full border-[1.5px] border-ink p-1" role="group" aria-label="Duration unit">
+        {(['hours', 'days'] as const).map((u) => (
+          <button
+            key={u}
+            onClick={() => changeUnit(u)}
+            aria-pressed={unit === u}
+            className={`rounded-full px-6 py-2 text-sm font-semibold capitalize transition-colors duration-200 ${
+              unit === u ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
+            }`}
+          >
+            {u}
+          </button>
+        ))}
       </div>
 
-      {/* Duration Input */}
-      <div className="flex items-center space-x-3">
-        <div className="flex-1">
-          <input
-            type="number"
-            min="1"
-            max={maxFor(unit)}
-            value={duration}
-            onChange={(e) => onDurationChange(clamp(parseInt(e.target.value) || 1, unit))}
-            className="input text-lg font-semibold text-center"
-            placeholder="1"
-          />
-        </div>
-        <span className="text-gray-600 dark:text-gray-400 font-medium">
-          {unit === 'hours' ? (duration === 1 ? 'hour' : 'hours') : (duration === 1 ? 'day' : 'days')}
-        </span>
+      {/* Amount with steppers */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => onDurationChange(clamp(duration - 1, unit))}
+          disabled={duration <= 1}
+          className="grid h-12 w-12 flex-shrink-0 place-items-center rounded-full border-[1.5px] border-ink transition-colors duration-200 enabled:hover:bg-ink enabled:hover:text-paper disabled:opacity-30"
+          aria-label="Less time"
+        >
+          <Minus className="h-5 w-5" />
+        </button>
+        <input
+          type="number"
+          min="1"
+          max={maxFor(unit)}
+          value={duration}
+          onChange={(e) => onDurationChange(clamp(parseInt(e.target.value) || 1, unit))}
+          className="input w-28 py-2 text-center font-display text-4xl font-medium"
+          aria-label={`Number of ${unit}`}
+        />
+        <button
+          onClick={() => onDurationChange(clamp(duration + 1, unit))}
+          disabled={duration >= maxFor(unit)}
+          className="grid h-12 w-12 flex-shrink-0 place-items-center rounded-full border-[1.5px] border-ink transition-colors duration-200 enabled:hover:bg-ink enabled:hover:text-paper disabled:opacity-30"
+          aria-label="More time"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
+        <span className="ml-1 font-display text-3xl italic text-muted">{unitWord}</span>
       </div>
 
       {/* Quick presets */}
       <div className="flex flex-wrap gap-2">
-        {unit === 'hours' ? (
-          <>
-            {[1, 3, 6, 12, 24].map((preset) => (
-              <button
-                key={preset}
-                onClick={() => onDurationChange(preset)}
-                className={`px-3 py-1 text-sm rounded-md transition-colors duration-200 ${
-                  duration === preset
-                    ? 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600'
-                }`}
-              >
-                {preset}h
-              </button>
-            ))}
-          </>
-        ) : (
-          <>
-            {[1, 3, 7, 14, 30].map((preset) => (
-              <button
-                key={preset}
-                onClick={() => onDurationChange(preset)}
-                className={`px-3 py-1 text-sm rounded-md transition-colors duration-200 ${
-                  duration === preset
-                    ? 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600'
-                }`}
-              >
-                {preset}d
-              </button>
-            ))}
-          </>
-        )}
+        {PRESETS[unit].map((preset) => (
+          <button
+            key={preset}
+            onClick={() => onDurationChange(preset)}
+            className={`rounded-full border-[1.5px] px-4 py-1.5 text-sm font-semibold transition-colors duration-200 ${
+              duration === preset
+                ? 'border-accent bg-accent text-white'
+                : 'border-line text-ink hover:border-ink'
+            }`}
+          >
+            {preset}{unit === 'hours' ? 'h' : 'd'}
+          </button>
+        ))}
       </div>
     </div>
   )

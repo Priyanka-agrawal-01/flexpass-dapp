@@ -42,28 +42,30 @@ export function ConnectOptions({ onDone, compact = false }: ConnectOptionsProps)
   ]
 
   return (
-    <div className={compact ? 'space-y-1' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'}>
+    <div className={compact ? 'space-y-1' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
       {options.map(({ id, icon: Icon, title, hint, onClick }) => (
         <button
           key={id}
           onClick={onClick}
           disabled={isConnecting}
-          className={`w-full flex items-center space-x-3 text-left transition-colors duration-200 disabled:opacity-50 ${
+          className={`group flex w-full items-center gap-3.5 text-left transition-all duration-200 disabled:opacity-50 ${
             compact
-              ? 'px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700'
-              : 'p-4 rounded-lg border-2 border-gray-200 dark:border-gray-700 hover:border-primary-500 bg-white dark:bg-gray-800'
+              ? 'rounded-xl px-3 py-2.5 hover:bg-paper'
+              : 'rounded-2xl border-[1.5px] border-ink bg-card p-5 enabled:hover:-translate-x-0.5 enabled:hover:-translate-y-0.5 enabled:hover:shadow-[4px_4px_0_rgb(var(--ink))]'
           }`}
         >
-          <div className="w-9 h-9 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center flex-shrink-0">
-            <Icon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-gray-900 dark:text-white">{title}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{hint}</p>
-          </div>
+          <span className={`grid h-10 w-10 flex-shrink-0 place-items-center rounded-full transition-colors duration-200 ${
+            id === 'guest' ? 'bg-accent text-white' : 'bg-ink text-paper'
+          }`}>
+            <Icon className="h-[18px] w-[18px]" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold">{title}</span>
+            <span className="block text-xs text-muted">{hint}</span>
+          </span>
         </button>
       ))}
-      {error && <p className="text-sm text-red-600 dark:text-red-400 sm:col-span-2">{error}</p>}
+      {error && <p className="notice-error sm:col-span-2">{error}</p>}
     </div>
   )
 }

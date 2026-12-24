@@ -2,47 +2,231 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Ticket Stub theme. Colors are "R G B" so Tailwind can add opacity (bg-ink/10 and so on). */
 @layer base {
+  :root {
+    --paper: 244 238 227;   /* page background */
+    --card: 255 250 241;    /* surfaces */
+    --ink: 27 24 20;        /* text and strong lines */
+    --muted: 111 103 92;    /* secondary text */
+    --line: 226 216 198;    /* subtle lines */
+    --accent: 255 90 54;    /* tomato */
+    --forest: 36 73 63;     /* valid / success */
+    --mustard: 242 178 52;  /* highlights / warnings */
+    --danger: 180 35 24;    /* errors */
+    --ticket-shadow: rgb(70 45 20 / 0.2);
+  }
+
+  /* Dark mode: a cinema after hours */
+  html.dark {
+    --paper: 21 18 15;
+    --card: 32 28 23;
+    --ink: 244 238 227;
+    --muted: 168 159 146;
+    --line: 58 51 43;
+    --accent: 255 106 71;
+    --forest: 124 196 165;
+    --mustard: 242 178 52;
+    --danger: 255 139 122;
+    --ticket-shadow: rgb(0 0 0 / 0.55);
+    color-scheme: dark;
+  }
+
   html {
     @apply scroll-smooth;
   }
 
-  /* Dark scrollbars and form controls in dark mode (the modal scrollbar was white) */
-  html.dark {
-    color-scheme: dark;
-  }
-  
   body {
-    @apply bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300;
+    @apply bg-paper text-ink font-sans antialiased transition-colors duration-300;
+    /* Fraunces defaults to old-style figures; prices and counts read better as lining figures */
+    font-variant-numeric: lining-nums;
+  }
+
+  /* Paper grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.42 0 0 0 0 0.3 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  html.dark body::before {
+    opacity: 0.12;
+    mix-blend-mode: screen;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.25);
   }
 }
 
 @layer components {
+  /* Buttons */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
   .btn-primary {
-    @apply bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply btn border-ink bg-ink text-paper enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:text-white;
   }
-  
-  .btn-secondary {
-    @apply bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-gray-100 px-4 py-2 rounded-lg font-medium transition-colors duration-200;
+
+  /* Links can't be :enabled, so give them the hover too */
+  a.btn-primary:hover {
+    @apply border-accent bg-accent text-white;
   }
-  
+
   .btn-outline {
-    @apply border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg font-medium transition-colors duration-200;
+    @apply btn border-ink bg-transparent text-ink enabled:hover:bg-ink enabled:hover:text-paper;
   }
-  
+
+  a.btn-outline:hover {
+    @apply bg-ink text-paper;
+  }
+
+  .btn-danger {
+    @apply btn border-danger bg-transparent text-danger enabled:hover:bg-danger enabled:hover:text-paper;
+  }
+
+  .btn-sm {
+    @apply px-3.5 py-1.5 text-[13px];
+  }
+
+  .btn-lg {
+    @apply px-7 py-3.5 text-base;
+  }
+
+  .icon-btn {
+    @apply inline-flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-transparent text-muted transition-colors duration-200 hover:border-ink hover:text-ink disabled:opacity-40;
+  }
+
+  /* Surfaces */
   .card {
-    @apply bg-white dark:bg-gray-800 rounded-2xl shadow-soft border border-gray-200 dark:border-gray-700 p-6;
+    @apply rounded-2xl border-[1.5px] border-ink bg-card p-6;
   }
-  
+
+  .panel {
+    @apply rounded-xl border-[1.5px] border-line bg-paper/60 p-4;
+  }
+
   .input {
-    @apply w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-colors duration-200;
+    @apply w-full rounded-xl border-[1.5px] border-line bg-card px-4 py-2.5 text-ink outline-none transition-colors duration-200 placeholder:text-muted/70 focus:border-ink focus-visible:outline-none;
   }
-  
+
+  .label {
+    @apply mb-2 block text-[11px] font-bold uppercase tracking-[0.18em] text-muted;
+  }
+
+  /* Small all-caps line with a rule in front, above headings */
+  .kicker {
+    @apply inline-flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-muted;
+  }
+
+  .kicker::before {
+    content: '';
+    @apply h-[1.5px] w-7 bg-current;
+  }
+
+  /* Big serif headings; <em> inside turns italic tomato */
+  .h-display {
+    @apply font-display font-medium leading-[0.95] tracking-[-0.03em];
+  }
+
+  .h-display em {
+    @apply italic text-accent;
+  }
+
+  /* Notices */
+  .notice {
+    @apply flex items-start gap-3 rounded-xl border-[1.5px] p-4 text-sm;
+  }
+
+  .notice-info {
+    @apply notice border-line bg-card text-ink;
+  }
+
+  .notice-warn {
+    @apply notice border-mustard bg-mustard/15 text-ink;
+  }
+
+  .notice-error {
+    @apply notice border-danger/60 bg-danger/10 text-danger;
+  }
+
+  .notice-success {
+    @apply notice border-forest/60 bg-forest/10 text-forest;
+  }
+
+  /* Rubber stamp, e.g. VALID / EXPIRED */
+  .stamp {
+    @apply inline-block -rotate-6 rounded-md border-[1.5px] border-current px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em];
+  }
+
+  /* Ticket with notches where the stub tears off. Set --cut to move the tear line. */
+  .ticket {
+    --cut: 72%;
+    --notch: 14px;
+    @apply relative flex rounded-2xl;
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at var(--cut) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--cut) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at var(--cut) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--cut) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  }
+
+  .ticket-main {
+    @apply flex min-w-0 flex-col;
+    width: var(--cut);
+  }
+
+  .ticket-stub {
+    @apply flex flex-1 flex-col items-center justify-between border-l-2 border-dashed;
+    border-color: color-mix(in srgb, currentColor 30%, transparent);
+  }
+
+  /* Masks clip box-shadow, so tickets and receipts get their shadow from a wrapper */
+  .ticket-shadow {
+    filter: drop-shadow(0 18px 22px var(--ticket-shadow));
+  }
+
+  .barcode {
+    background: repeating-linear-gradient(0deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 5px, transparent 5px 8px, currentColor 8px 11px, transparent 11px 13px);
+  }
+
+  /* Receipt with a zig-zag bottom edge */
+  .receipt {
+    @apply relative bg-card px-7 pb-12 pt-7;
+    -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+  }
+
+  .receipt-row {
+    @apply flex justify-between gap-4 py-1 font-mono text-sm;
+  }
+
+  /* Modals */
   .modal-overlay {
-    @apply fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4;
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-[#1b1814]/60 p-4 backdrop-blur-[2px];
   }
-  
+
   .modal-content {
-    @apply bg-white dark:bg-gray-800 rounded-2xl shadow-soft-lg max-w-md w-full max-h-[90vh] overflow-y-auto;
+    @apply max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border-[1.5px] border-ink bg-card shadow-2xl;
+  }
+
+  .modal-header {
+    @apply flex items-start justify-between gap-4 border-b-[1.5px] border-dashed border-line px-6 pb-4 pt-6;
+  }
+
+  .modal-footer {
+    @apply flex flex-wrap justify-end gap-3 border-t-[1.5px] border-dashed border-line px-6 py-5;
   }
 }

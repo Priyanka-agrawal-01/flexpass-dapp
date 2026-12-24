@@ -9,6 +9,7 @@ import { useProviders } from '@/hooks/useProviders'
 import { BLOCK_EXPLORER_URL, FLEXPASS_ADDRESS, USDC_DECIMALS } from '@/config/constants'
 import { approveUsdcIfNeeded, buyPassWithUsdc, errorMessage, extendPassWithUsdc } from '@/lib/flexPass'
 import { checkRazorpayAvailable, createRazorpayOrder, formatMinorUnits, payWithRazorpay, verifyRazorpayPayment } from '@/lib/razorpay'
+import { serial } from '@/lib/format'
 import type { PricingCalculation } from '@/types'
 
 interface CheckoutModalProps {
@@ -41,31 +42,27 @@ interface StepRowProps {
 
 function StepRow({ number, state, title, description }: StepRowProps) {
   return (
-    <div className={`flex items-center space-x-3 p-3 rounded-lg ${
-      state === 'active' ? 'bg-blue-50 dark:bg-blue-900/20' :
-      state === 'done' ? 'bg-green-50 dark:bg-green-900/20' :
-      'bg-gray-50 dark:bg-gray-900/40'
+    <div className={`flex items-center gap-4 rounded-2xl border-[1.5px] p-3.5 transition-colors duration-300 ${
+      state === 'active' ? 'border-accent bg-accent/5' :
+      state === 'done' ? 'border-forest/50 bg-forest/5' :
+      'border-line'
     }`}>
-      <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${
-        state === 'active' ? 'bg-blue-500' :
-        state === 'done' ? 'bg-green-500' :
-        'bg-gray-300 dark:bg-gray-600'
+      <div className={`grid h-8 w-8 flex-shrink-0 place-items-center rounded-full border-[1.5px] ${
+        state === 'active' ? 'border-accent bg-accent text-white' :
+        state === 'done' ? 'border-forest bg-forest text-paper' :
+        'border-line text-muted'
       }`}>
         {state === 'active' ? (
-          <LoadingSpinner size="sm" className="text-white" />
+          <LoadingSpinner size="sm" />
         ) : state === 'done' ? (
-          <Check className="w-4 h-4 text-white" />
+          <Check className="h-4 w-4" />
         ) : (
-          <span className="text-xs font-bold text-white">{number}</span>
+          <span className="font-display text-sm font-bold">{number}</span>
         )}
       </div>
-      <div className="flex-1">
-        <p className="font-medium text-gray-900 dark:text-white">
-          {title}
-        </p>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          {description}
-        </p>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{title}</p>
+        <p className="text-sm text-muted">{description}</p>
       </div>
     </div>
   )
@@ -188,77 +185,67 @@ export function CheckoutModal({
   return (
     <div className="modal-overlay" onClick={busy ? undefined : onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-            {extendTokenId ? `Extend Pass #${extendTokenId}` : 'Purchase FlexPass'}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <X className="w-5 h-5" />
+        <div className="modal-header">
+          <div>
+            <span className="label mb-1">Checkout</span>
+            <h2 className="font-display text-3xl font-medium tracking-[-0.02em]">
+              {extendTokenId ? <>Extend pass <em className="text-accent">Nº {serial(extendTokenId)}</em></> : 'Your order'}
+            </h2>
+          </div>
+          <button onClick={onClose} className="icon-btn -mr-2" aria-label="Close">
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="p-6">
-          {/* Order Summary */}
-          <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-4 mb-6">
-            <div className="flex items-center space-x-3 mb-3">
-              <ProviderLogo name={provider?.name} logoUrl={provider?.logoUrl} />
-              <div>
-                <h3 className="font-medium text-gray-900 dark:text-white">
-                  {provider?.name} Pass
-                </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {extendTokenId ? '+' : ''}{pricing.duration} {pricing.unit}
-                </p>
-              </div>
+          {/* Order summary */}
+          <div className="mb-6 flex items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-ink/40 p-4">
+            <ProviderLogo name={provider?.name} logoUrl={provider?.logoUrl} />
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate font-display text-xl font-medium leading-tight">{provider?.name} pass</h3>
+              <p className="text-sm text-muted">
+                {extendTokenId ? '+' : ''}{pricing.duration} {pricing.unit}
+              </p>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-gray-600 dark:text-gray-400">Total:</span>
-              <div className="text-right">
-                <span className="text-xl font-bold text-gray-900 dark:text-white">
-                  {method === 'razorpay' && razorpayTotal ? razorpayTotal : `$${pricing.priceUsdc} USDC`}
-                </span>
-                {method === 'razorpay' && !razorpayTotal && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Charged in INR at checkout
-                  </p>
-                )}
-              </div>
+            <div className="text-right">
+              <span className="block font-display text-2xl font-bold leading-none">
+                {method === 'razorpay' && razorpayTotal ? razorpayTotal : `$${pricing.priceUsdc}`}
+              </span>
+              <span className="font-mono text-xs text-muted">
+                {method === 'razorpay' ? (razorpayTotal ? 'via Razorpay' : 'charged in INR') : 'USDC'}
+              </span>
             </div>
           </div>
 
-          {/* Payment Method */}
+          {/* Payment method */}
           {step === 'review' && !extendTokenId && (
-            <div className="grid grid-cols-2 gap-3 mb-4">
+            <div className="mb-4 grid grid-cols-2 gap-3">
               {paymentMethods.map(({ id, label, hint, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setChosenMethod(id)}
-                  className={`flex items-center space-x-3 p-3 rounded-lg border text-left transition-colors duration-200 ${
+                  aria-pressed={method === id}
+                  className={`flex flex-col items-start gap-3 rounded-2xl border-[1.5px] p-4 text-left transition-all duration-200 ${
                     method === id
-                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                      : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                      ? '-translate-x-0.5 -translate-y-0.5 border-ink shadow-[4px_4px_0_rgb(var(--ink))]'
+                      : 'border-line hover:border-ink'
                   }`}
                 >
-                  <Icon className="w-5 h-5 text-gray-600 dark:text-gray-300 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm font-medium text-gray-900 dark:text-white">{label}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{hint}</p>
-                  </div>
+                  <span className={`grid h-9 w-9 place-items-center rounded-full ${method === id ? 'bg-accent text-white' : 'bg-paper text-ink'}`}>
+                    <Icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <span>
+                    <span className="block font-semibold">{label}</span>
+                    <span className="block text-xs text-muted">{hint}</span>
+                  </span>
                 </button>
               ))}
             </div>
           )}
 
           {step === 'review' && (selected.problem || (method === 'razorpay' && !isConnected)) && (
-            <div className={`flex items-start space-x-2 p-3 rounded-lg mb-4 text-sm ${
-              selected.problem
-                ? 'bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200'
-                : 'bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200'
-            }`}>
-              <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <div className={`mb-4 ${selected.problem ? 'notice-warn' : 'notice-info'}`}>
+              <Info className="mt-0.5 h-4 w-4 flex-shrink-0" />
               <span>
                 {selected.problem ?? "No crypto wallet needed. We'll create a guest account in this browser to hold your pass."}
               </span>
@@ -266,19 +253,19 @@ export function CheckoutModal({
           )}
 
           {/* Steps */}
-          <div className="space-y-4">
+          <div className="space-y-3">
             {method === 'usdc' ? (
               <>
                 <StepRow
                   number={1}
                   state={stepState(step, 'approve', ['purchase', 'success'])}
-                  title="Approve USDC Spending"
+                  title="Approve USDC"
                   description={`Allow the contract to spend $${pricing.priceUsdc} USDC`}
                 />
                 <StepRow
                   number={2}
                   state={stepState(step, 'purchase', ['success'])}
-                  title={extendTokenId ? 'Extend Pass' : 'Purchase Pass'}
+                  title={extendTokenId ? 'Extend the pass' : 'Buy the pass'}
                   description={extendTokenId ? 'Add the time to your FlexPass NFT' : 'Mint your FlexPass NFT'}
                 />
               </>
@@ -293,7 +280,7 @@ export function CheckoutModal({
                 <StepRow
                   number={2}
                   state={stepState(step, 'mint', ['success'])}
-                  title="Receive Pass"
+                  title="Get your pass"
                   description={isConnected ? 'We mint your FlexPass NFT to your account' : 'We mint your FlexPass NFT to your guest account'}
                 />
               </>
@@ -301,30 +288,28 @@ export function CheckoutModal({
 
             {/* Error State */}
             {step === 'error' && (
-              <div className="flex items-start space-x-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20">
-                <AlertCircle className="w-6 h-6 text-red-500 flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-red-900 dark:text-red-100">
-                    {method === 'razorpay' ? 'Payment Failed' : 'Transaction Failed'}
+              <div className="notice-error">
+                <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    {method === 'razorpay' ? 'Payment failed' : 'Transaction failed'}
                   </p>
-                  <p className="text-sm text-red-700 dark:text-red-300 break-words">
-                    {error}
-                  </p>
+                  <p className="break-words opacity-90">{error}</p>
                 </div>
               </div>
             )}
 
-            {/* Success State */}
+            {/* Success state */}
             {step === 'success' && (
               <div className="space-y-3">
-                <div className="flex items-center space-x-3 p-3 rounded-lg bg-green-50 dark:bg-green-900/20">
-                  <Check className="w-6 h-6 text-green-500" />
+                <div className="notice-success items-center">
+                  <span className="stamp flex-shrink-0">Valid</span>
                   <div className="flex-1">
-                    <p className="font-medium text-green-900 dark:text-green-100">
-                      {extendTokenId ? 'Pass Extended!' : 'Purchase Successful!'}
+                    <p className="font-semibold">
+                      {extendTokenId ? 'Pass extended!' : "You're in!"}
                     </p>
-                    <p className="text-sm text-green-700 dark:text-green-300">
-                      {extendTokenId ? `FlexPass #${tokenId} now has more time` : `Your FlexPass #${tokenId} has been minted`}
+                    <p className="opacity-90">
+                      {extendTokenId ? `Pass Nº ${serial(tokenId)} now has more time` : `Pass Nº ${serial(tokenId)} has been minted to your account`}
                     </p>
                   </div>
                 </div>
@@ -334,10 +319,9 @@ export function CheckoutModal({
                     href={`${BLOCK_EXPLORER_URL}/tx/${txHash}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center space-x-2 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300"
+                    className="flex items-center justify-center gap-1.5 text-sm font-semibold text-accent hover:underline"
                   >
-                    <span>View on Block Explorer</span>
-                    <ExternalLink className="w-4 h-4" />
+                    View on block explorer <ExternalLink className="h-4 w-4" />
                   </a>
                 )}
               </div>
@@ -346,7 +330,7 @@ export function CheckoutModal({
         </div>
 
         {/* Actions */}
-        <div className="flex justify-end space-x-3 p-6 border-t border-gray-200 dark:border-gray-700">
+        <div className="modal-footer">
           {step === 'review' && (
             <>
               <button onClick={onClose} className="btn-outline">
@@ -354,7 +338,7 @@ export function CheckoutModal({
               </button>
               {method === 'usdc' ? (
                 <button onClick={handleUsdc} disabled={!!usdcProblem} className="btn-primary">
-                  {extendTokenId ? 'Approve & Extend' : 'Approve & Purchase'}
+                  {extendTokenId ? 'Approve & extend' : 'Approve & buy'}
                 </button>
               ) : (
                 <button onClick={handleRazorpay} disabled={!!razorpayUnavailable} className="btn-primary">
@@ -365,11 +349,11 @@ export function CheckoutModal({
           )}
 
           {busy && (
-            <div className="flex items-center space-x-2 text-gray-600 dark:text-gray-400">
-              <LoadingSpinner size="sm" />
+            <div className="flex items-center gap-2 text-sm text-muted">
+              <LoadingSpinner size="sm" className="text-accent" />
               <span>
                 {step === 'pay' ? 'Waiting for payment...' :
-                 step === 'mint' ? 'Issuing your pass...' :
+                 step === 'mint' ? 'Printing your ticket...' :
                  step === 'approve' ? 'Confirm the approval in your wallet...' :
                  'Confirm the transaction in your wallet...'}
               </span>
@@ -378,7 +362,7 @@ export function CheckoutModal({
 
           {step === 'success' && (
             <button onClick={handleSuccess} className="btn-primary">
-              View Pass Details
+              See my ticket
             </button>
           )}
 
@@ -388,7 +372,7 @@ export function CheckoutModal({
                 Close
               </button>
               <button onClick={handleRetry} className="btn-primary">
-                Try Again
+                Try again
               </button>
             </>
           )}

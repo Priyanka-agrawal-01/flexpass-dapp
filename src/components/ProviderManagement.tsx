@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Edit2, Power, Save } from 'lucide-react'
 import { errorMessage, saveProvider } from '@/lib/flexPass'
 import type { Provider } from '@/types'
+import { usd } from '@/lib/format'
 import { ProviderLogo } from './ProviderLogo'
 import { LoadingSpinner } from './LoadingSpinner'
 
@@ -34,12 +35,12 @@ function ProviderForm({ title, initial, isSaving, onSave, onCancel }: ProviderFo
   const isValid = form.name.trim() !== '' && rate > 0
 
   return (
-    <div className="space-y-4">
-      <h3 className="text-lg font-medium text-gray-900 dark:text-white">{title}</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="space-y-5">
+      <h3 className="font-display text-2xl font-medium tracking-[-0.01em]">{title}</h3>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Provider Name
+          <label className="label">
+            Provider name
           </label>
           <input
             type="text"
@@ -51,8 +52,8 @@ function ProviderForm({ title, initial, isSaving, onSave, onCancel }: ProviderFo
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Hourly Rate (USD)
+          <label className="label">
+            Hourly rate (USD)
           </label>
           <input
             type="number"
@@ -66,7 +67,7 @@ function ProviderForm({ title, initial, isSaving, onSave, onCancel }: ProviderFo
         </div>
 
         <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label className="label">
             Logo URL
           </label>
           <input
@@ -78,28 +79,28 @@ function ProviderForm({ title, initial, isSaving, onSave, onCancel }: ProviderFo
           />
         </div>
 
-        <label className="md:col-span-2 flex items-center space-x-2">
+        <label className="flex items-center gap-2.5 md:col-span-2">
           <input
             type="checkbox"
             checked={form.active}
             onChange={(e) => setForm(prev => ({ ...prev, active: e.target.checked }))}
-            className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+            className="h-4 w-4 accent-accent"
           />
-          <span className="text-sm text-gray-700 dark:text-gray-300">Active (available to buy)</span>
+          <span className="text-sm">Active (available to buy)</span>
         </label>
       </div>
 
-      <div className="flex justify-end space-x-3">
+      <div className="flex justify-end gap-3">
         <button onClick={onCancel} disabled={isSaving} className="btn-outline">
           Cancel
         </button>
         <button
           onClick={() => onSave(form)}
           disabled={!isValid || isSaving}
-          className="btn-primary flex items-center space-x-2"
+          className="btn-primary"
         >
-          {isSaving ? <LoadingSpinner size="sm" /> : <Save className="w-4 h-4" />}
-          <span>{isSaving ? 'Saving...' : 'Save to Contract'}</span>
+          {isSaving ? <LoadingSpinner size="sm" /> : <Save className="h-4 w-4" />}
+          <span>{isSaving ? 'Saving...' : 'Save to contract'}</span>
         </button>
       </div>
     </div>
@@ -143,24 +144,24 @@ export function ProviderManagement({ providers, canEdit }: ProviderManagementPro
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-          Provider Management
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="h-display text-4xl">
+          The <em>lineup.</em>
         </h2>
         {canEdit && (
           <button
             onClick={() => setEditingId('new')}
             disabled={editingId !== null}
-            className="btn-primary flex items-center space-x-2"
+            className="btn-primary"
           >
-            <Plus className="w-4 h-4" />
-            <span>Add Provider</span>
+            <Plus className="h-4 w-4" />
+            <span>Add provider</span>
           </button>
         )}
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 dark:text-red-400 break-words">{error}</p>
+        <p className="notice-error break-words">{error}</p>
       )}
 
       {/* Add Form */}
@@ -177,33 +178,33 @@ export function ProviderManagement({ providers, canEdit }: ProviderManagementPro
       )}
 
       {/* Providers List */}
-      <div className="card p-0 overflow-hidden">
+      <div className="card overflow-hidden p-0">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead className="bg-gray-50 dark:bg-gray-900/40">
+          <table className="min-w-full">
+            <thead className="border-b-[1.5px] border-ink">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th className="px-6 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
                   Provider
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Hourly Rate
+                <th className="px-6 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
+                  Hourly rate
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th className="px-6 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
                   Status
                 </th>
                 {canEdit && (
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-[0.18em] text-muted">
                     Actions
                   </th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody className="divide-y-[1.5px] divide-dashed divide-line">
               {providers.map((provider) => (
                 editingId === provider.id ? (
                   <tr key={provider.id}>
                     {/* Full-width edit form, so inputs never overlap the narrow table columns */}
-                    <td colSpan={4} className="px-6 py-4 bg-gray-50 dark:bg-gray-900/40">
+                    <td colSpan={4} className="bg-paper/60 px-6 py-6">
                       <ProviderForm
                         title={`Edit ${provider.name}`}
                         initial={toForm(provider)}
@@ -214,57 +215,57 @@ export function ProviderManagement({ providers, canEdit }: ProviderManagementPro
                     </td>
                   </tr>
                 ) : (
-                  <tr key={provider.id}>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center space-x-3">
+                  <tr key={provider.id} className="transition-colors duration-200 hover:bg-paper/50">
+                    <td className="whitespace-nowrap px-6 py-4">
+                      <div className="flex items-center gap-3">
                         <ProviderLogo name={provider.name} logoUrl={provider.logoUrl} size="sm" />
                         <div>
-                          <div className="text-sm font-medium text-gray-900 dark:text-white">
+                          <div className="font-display text-lg font-medium leading-tight">
                             {provider.name}
                           </div>
-                          <div className="text-sm text-gray-500 dark:text-gray-400">
-                            ID: {provider.id}
+                          <div className="font-mono text-xs text-muted">
+                            ID {provider.id}
                           </div>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                      ${(provider.hourlyRateUsdc / 1000000).toFixed(2)}/hr
+                    <td className="whitespace-nowrap px-6 py-4 font-mono text-sm">
+                      {usd(provider.hourlyRateUsdc)}/h
                     </td>
 
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                        provider.active
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                          : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                    <td className="whitespace-nowrap px-6 py-4">
+                      <span className={`inline-flex rounded-full border-[1.5px] border-current px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                        provider.active ? 'text-forest' : 'text-danger'
                       }`}>
                         {provider.active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
 
                     {canEdit && (
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex justify-end space-x-3">
+                      <td className="whitespace-nowrap px-6 py-4 text-right">
+                        <div className="flex justify-end gap-1">
                           {savingId === provider.id ? (
-                            <LoadingSpinner size="sm" />
+                            <LoadingSpinner size="sm" className="text-accent" />
                           ) : (
                             <>
                               <button
                                 onClick={() => setEditingId(provider.id)}
                                 disabled={editingId !== null}
-                                className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 disabled:opacity-40"
+                                className="icon-btn"
                                 title="Edit"
+                                aria-label={`Edit ${provider.name}`}
                               >
-                                <Edit2 className="w-4 h-4" />
+                                <Edit2 className="h-4 w-4" />
                               </button>
                               <button
                                 onClick={() => save(provider.id, { ...provider, active: !provider.active })}
                                 disabled={editingId !== null}
-                                className={`${provider.active ? 'text-red-600 hover:text-red-900 dark:text-red-400' : 'text-green-600 hover:text-green-900 dark:text-green-400'} disabled:opacity-40`}
+                                className={`icon-btn ${provider.active ? 'hover:border-danger hover:text-danger' : 'hover:border-forest hover:text-forest'}`}
                                 title={provider.active ? 'Deactivate' : 'Activate'}
+                                aria-label={`${provider.active ? 'Deactivate' : 'Activate'} ${provider.name}`}
                               >
-                                <Power className="w-4 h-4" />
+                                <Power className="h-4 w-4" />
                               </button>
                             </>
                           )}

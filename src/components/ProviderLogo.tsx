@@ -4,21 +4,22 @@ interface ProviderLogoProps {
   name?: string
   logoUrl?: string
   size?: 'sm' | 'md' | 'lg'
+  className?: string
 }
 
 const SIZES = {
-  sm: { box: 'w-8 h-8 rounded-lg', img: 'w-5 h-5', text: 'text-xs' },
-  md: { box: 'w-10 h-10 rounded-lg', img: 'w-6 h-6', text: 'text-sm' },
-  lg: { box: 'w-16 h-16 rounded-xl', img: 'w-10 h-10', text: 'text-xl' },
+  sm: { box: 'w-8 h-8', img: 'w-4 h-4', text: 'text-sm' },
+  md: { box: 'w-11 h-11', img: 'w-6 h-6', text: 'text-lg' },
+  lg: { box: 'w-16 h-16', img: 'w-9 h-9', text: 'text-2xl' },
 }
 
-// Provider logo that falls back to the provider's initial when the image is missing or fails to load
-export function ProviderLogo({ name, logoUrl, size = 'md' }: ProviderLogoProps) {
+// Provider logo on a cream disc; falls back to the provider's initial when the image is missing or fails to load
+export function ProviderLogo({ name, logoUrl, size = 'md', className = '' }: ProviderLogoProps) {
   const [failed, setFailed] = useState(false)
   const classes = SIZES[size]
 
   return (
-    <div className={`${classes.box} bg-gray-100 dark:bg-gray-700 flex items-center justify-center overflow-hidden flex-shrink-0`}>
+    <div className={`${classes.box} flex flex-shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-[#1b1814]/15 bg-cream ${className}`}>
       {logoUrl && !failed ? (
         <img
           src={logoUrl}
@@ -27,7 +28,7 @@ export function ProviderLogo({ name, logoUrl, size = 'md' }: ProviderLogoProps) 
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className={`${classes.text} font-bold text-gray-600 dark:text-gray-300`}>
+        <span className={`${classes.text} font-display font-bold text-[#1b1814]`}>
           {name?.charAt(0) || '?'}
         </span>
       )}

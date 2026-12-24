@@ -1,73 +1,48 @@
 import React from 'react'
-import { Calculator, Clock, DollarSign } from 'lucide-react'
 import type { PricingCalculation } from '@/types'
 
 interface PriceDisplayProps {
   pricing: PricingCalculation
 }
 
+// The price breakdown, printed as a receipt
 export function PriceDisplay({ pricing }: PriceDisplayProps) {
   const totalHours = Math.ceil(pricing.durationSeconds / 3600)
-  
+
   return (
-    <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 space-y-3">
-      {/* Duration breakdown */}
-      <div className="flex items-center justify-between text-sm">
-        <div className="flex items-center space-x-2 text-gray-600 dark:text-gray-400">
-          <Clock className="w-4 h-4" />
-          <span>Duration</span>
+    <div className="ticket-shadow">
+      <div className="receipt">
+        <span className="label">Receipt</span>
+        <div className="receipt-row">
+          <span className="text-muted">Duration</span>
+          <span>
+            {pricing.duration} {pricing.duration === 1 ? pricing.unit.slice(0, -1) : pricing.unit}
+            {pricing.unit === 'days' && ` (${totalHours} h)`}
+          </span>
         </div>
-        <span className="font-medium text-gray-900 dark:text-white">
-          {pricing.duration} {pricing.unit} ({totalHours} hours)
-        </span>
+        <div className="receipt-row">
+          <span className="text-muted">Rate</span>
+          <span>{pricing.hourlyRate.toFixed(2)} USDC/h</span>
+        </div>
+        <div className="receipt-row">
+          <span className="text-muted">Calculation</span>
+          <span>{totalHours} × {pricing.hourlyRate.toFixed(2)}</span>
+        </div>
+
+        <div className="my-4 border-t-[1.5px] border-dashed border-ink/40" />
+
+        <div className="flex items-end justify-between gap-4">
+          <span className="font-semibold">Total</span>
+          <span className="text-right">
+            <span className="block font-display text-4xl font-bold leading-none">${pricing.priceUsdc}</span>
+            <span className="font-mono text-xs text-muted">USDC</span>
+          </span>
+        </div>
+
+        {pricing.durationSeconds % 3600 !== 0 && (
+          <p className="mt-4 text-xs text-muted">Billed per started hour, so this is rounded up.</p>
+        )}
       </div>
-
-      {/* Rate breakdown */}
-      <div className="flex items-center justify-between text-sm">
-        <div className="flex items-center space-x-2 text-gray-600 dark:text-gray-400">
-          <Calculator className="w-4 h-4" />
-          <span>Hourly Rate</span>
-        </div>
-        <span className="font-medium text-gray-900 dark:text-white">
-          ${pricing.hourlyRate.toFixed(2)} USDC
-        </span>
-      </div>
-
-      {/* Calculation */}
-      <div className="flex items-center justify-between text-sm">
-        <div className="flex items-center space-x-2 text-gray-600 dark:text-gray-400">
-          <span>Calculation</span>
-        </div>
-        <span className="font-mono text-gray-900 dark:text-white">
-          {totalHours} × ${pricing.hourlyRate.toFixed(2)}
-        </span>
-      </div>
-
-      {/* Divider */}
-      <div className="border-t border-gray-200 dark:border-gray-700"></div>
-
-      {/* Total */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-2 text-gray-900 dark:text-white font-medium">
-          <DollarSign className="w-5 h-5" />
-          <span>Total Price</span>
-        </div>
-        <div className="text-right">
-          <div className="text-2xl font-bold text-primary-600 dark:text-primary-400">
-            ${pricing.priceUsdc}
-          </div>
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            USDC
-          </div>
-        </div>
-      </div>
-
-      {/* Note about rounding */}
-      {pricing.durationSeconds % 3600 !== 0 && (
-        <div className="text-xs text-gray-500 dark:text-gray-400 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded p-2">
-          <strong>Note:</strong> Pricing is rounded up to the nearest hour for billing purposes.
-        </div>
-      )}
     </div>
   )
 }

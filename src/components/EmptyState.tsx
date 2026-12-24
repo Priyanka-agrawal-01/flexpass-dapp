@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Package } from 'lucide-react'
+import { Ticket } from 'lucide-react'
 
 interface EmptyStateProps {
   title: string
@@ -10,25 +10,21 @@ interface EmptyStateProps {
   icon?: React.ReactNode
 }
 
-export function EmptyState({ 
-  title, 
-  description, 
-  actionLabel, 
+export function EmptyState({
+  title,
+  description,
+  actionLabel,
   actionHref,
-  icon 
+  icon
 }: EmptyStateProps) {
   return (
-    <div className="text-center py-12">
-      <div className="max-w-md mx-auto">
-        <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-4">
-          {icon || <Package className="w-8 h-8 text-gray-400" />}
+    <div className="py-14 text-center">
+      <div className="mx-auto max-w-md">
+        <div className="mx-auto mb-6 grid h-20 w-20 -rotate-6 place-items-center rounded-full border-2 border-dashed border-ink/40 text-muted">
+          {icon || <Ticket className="h-8 w-8" />}
         </div>
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-          {title}
-        </h2>
-        <p className="text-gray-600 dark:text-gray-400 mb-6">
-          {description}
-        </p>
+        <h2 className="h-display mb-3 text-4xl">{title}</h2>
+        <p className="mb-8 text-muted">{description}</p>
         {actionLabel && actionHref && (
           <Link to={actionHref} className="btn-primary">
             {actionLabel}

@@ -1,13 +1,25 @@
 import React, { useState, useEffect } from 'react'
-import { useSearchParams, useNavigate, Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { ProviderSelector } from '@/components/ProviderSelector'
 import { DurationInput } from '@/components/DurationInput'
 import { PriceDisplay } from '@/components/PriceDisplay'
 import { CheckoutModal } from '@/components/CheckoutModal'
 import { LoadingSpinner } from '@/components/LoadingSpinner'
+import { PageHeader } from '@/components/PageHeader'
+import { STAMP_CLASSES, Ticket } from '@/components/Ticket'
 import { useProviders } from '@/hooks/useProviders'
+import { formatHours, providerDescription, serial, ticketTone } from '@/lib/format'
 import type { DurationUnit, PricingCalculation } from '@/types'
+
+function StepHeading({ n, children }: { n: string; children: React.ReactNode }) {
+  return (
+    <h2 className="mb-5 flex items-baseline gap-3">
+      <span className="font-display text-3xl italic leading-none text-accent">{n}</span>
+      <span className="font-display text-2xl tracking-[-0.01em]">{children}</span>
+    </h2>
+  )
+}
 
 export function BuyPass() {
   const navigate = useNavigate()
@@ -46,100 +58,98 @@ export function BuyPass() {
     navigate(`/pass/${tokenId}`)
   }
 
+  const previewTone = provider ? ticketTone(provider.id, provider.name) : 'cream'
+
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="text-center">
-        {extendTokenId && (
-          <Link
-            to={`/pass/${extendTokenId}`}
-            className="inline-flex items-center space-x-1 text-sm text-primary-600 dark:text-primary-400 mb-2"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to pass #{extendTokenId}</span>
-          </Link>
-        )}
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-          {extendTokenId ? `Extend Pass #${extendTokenId}` : 'Buy FlexPass'}
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          {extendTokenId
-            ? 'Choose how much time to add. Expired passes restart from now.'
-            : 'Choose a provider and duration for your subscription pass'}
-        </p>
-      </div>
+    <div className="space-y-12">
+      <PageHeader
+        back={extendTokenId ? { to: `/pass/${extendTokenId}`, label: `Back to pass Nº ${serial(extendTokenId)}` } : undefined}
+        kicker={extendTokenId ? 'Extension' : 'Box office'}
+        title={extendTokenId ? <>Add <em>more time.</em></> : <>Get your <em>pass.</em></>}
+        description={extendTokenId
+          ? 'Choose how much time to add. An expired pass restarts from now.'
+          : 'Pick a service and how long you need it. You pay for exactly that time.'}
+      />
 
-      {/* Main form */}
-      <div className="card space-y-6">
-        {/* Provider Selection */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-            {extendTokenId ? 'Provider' : 'Select Provider'}
-          </label>
-          {isLoading ? (
-            <div className="flex justify-center py-6">
-              <LoadingSpinner />
-            </div>
-          ) : error ? (
-            <p className="text-sm text-red-600 dark:text-red-400 break-words">
-              Could not load providers: {error}
-            </p>
-          ) : (
-            <ProviderSelector
-              providers={activeProviders}
-              selectedProvider={selectedProvider}
-              onSelect={setSelectedProvider}
-              disabled={!!extendTokenId}
+      <div className="grid items-start gap-12 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="space-y-12">
+          <section>
+            <StepHeading n="i.">{extendTokenId ? 'Service' : 'Pick a service'}</StepHeading>
+            {isLoading ? (
+              <div className="flex justify-center py-8 text-accent">
+                <LoadingSpinner />
+              </div>
+            ) : error ? (
+              <p className="notice-error break-words">Could not load services: {error}</p>
+            ) : (
+              <ProviderSelector
+                providers={activeProviders}
+                selectedProvider={selectedProvider}
+                onSelect={setSelectedProvider}
+                disabled={!!extendTokenId}
+              />
+            )}
+          </section>
+
+          <section>
+            <StepHeading n="ii.">{extendTokenId ? 'Time to add' : 'Choose the time'}</StepHeading>
+            <DurationInput
+              duration={duration}
+              unit={unit}
+              onDurationChange={setDuration}
+              onUnitChange={setUnit}
             />
-          )}
+          </section>
         </div>
 
-        {/* Duration Input */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-            {extendTokenId ? 'Time to add' : 'Duration'}
-          </label>
-          <DurationInput
-            duration={duration}
-            unit={unit}
-            onDurationChange={setDuration}
-            onUnitChange={setUnit}
-          />
-        </div>
+        <aside className="space-y-8 lg:sticky lg:top-8">
+          <StepHeading n="iii.">Your ticket</StepHeading>
 
-        {/* Price Display */}
-        {pricing && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-              Price Breakdown
-            </label>
-            <PriceDisplay pricing={pricing} />
+          {/* Live preview of the pass being bought */}
+          <div className="ticket-shadow">
+            <Ticket tone={previewTone} serial={extendTokenId ? serial(extendTokenId) : '----'} faded={!provider}>
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] opacity-70">
+                {extendTokenId ? 'Adds' : 'Admit one'} · {formatHours(Math.ceil(durationSeconds / 3600))}
+              </span>
+              <span className="mt-2 truncate font-display text-[34px] font-bold leading-none tracking-[-0.02em]">
+                {provider?.name ?? 'Pick a service'}
+              </span>
+              <span className="mt-1 text-[13px] opacity-75">
+                {provider ? providerDescription(provider.name) : 'Your ticket appears here'}
+              </span>
+              <div className="mt-auto flex items-end justify-between gap-3 pt-6">
+                <div>
+                  <span className="block text-[10px] uppercase tracking-[0.2em] opacity-60">Price</span>
+                  <span className="font-mono text-2xl font-bold tracking-[-0.02em]">
+                    {pricing ? `$${pricing.priceUsdc}` : '$—'}
+                  </span>
+                </div>
+                <span className={`stamp ${STAMP_CLASSES[previewTone]}`}>Preview</span>
+              </div>
+            </Ticket>
           </div>
-        )}
 
-        {/* Purchase Button */}
-        <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-          <button
-            onClick={() => setShowCheckout(true)}
-            disabled={!pricing}
-            className="w-full btn-primary py-3 text-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {pricing
-              ? `${extendTokenId ? 'Extend' : 'Purchase'} for $${pricing.priceUsdc}`
-              : 'Select Provider & Duration'}
-          </button>
+          {pricing && <PriceDisplay pricing={pricing} />}
 
-          {pricing && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-2">
+          <div>
+            <button
+              onClick={() => setShowCheckout(true)}
+              disabled={!pricing}
+              className="btn-primary btn-lg w-full"
+            >
+              {pricing
+                ? <>{extendTokenId ? 'Extend' : 'Buy'} for ${pricing.priceUsdc} <ArrowRight className="h-5 w-5" /></>
+                : 'Pick a service to continue'}
+            </button>
+            <p className="mt-3 text-center text-sm text-muted">
               {extendTokenId
-                ? 'Extensions are paid in USDC from the wallet that holds the pass'
+                ? 'Extensions are paid in USDC from the wallet that holds the pass.'
                 : 'Pay with USDC from your wallet, or by card, UPI or netbanking with Razorpay. No crypto wallet needed for Razorpay.'}
             </p>
-          )}
-        </div>
+          </div>
+        </aside>
       </div>
 
-      {/* Checkout Modal */}
       {showCheckout && selectedProvider && pricing && (
         <CheckoutModal
           isOpen={showCheckout}
